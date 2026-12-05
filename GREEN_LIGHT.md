@@ -74,6 +74,62 @@ Do these before Step 3, which switches on **KS Audit Flow**:
    - Interested replies come to you as a YES/NO with a drafted answer. Every Monday you get a summary.
    - To stop at any time: `cold_outreach` = off.
 
+## Launch inputs (December 2026): Bilal's to-dos
+Grouped and timed in Task 8. Each item: what, why, where, steps.
+
+### R1. DNS records for email (Namecheap, ~15 min)
+**Why:** Resend can't send from keystoneconsultancyuk.co.uk, and can't receive replies, until these exist. On 5 Dec the main domain showed **failed** (no records found).
+**Where:** https://ap.www.namecheap.com/domains/list → **Manage** next to keystoneconsultancyuk.co.uk → **Advanced DNS**.
+1. **Host Records** → Add New Record, then type the host exactly as shown (Namecheap adds the domain itself):
+
+| Type | Host | Value | TTL |
+|---|---|---|---|
+| TXT | `resend._domainkey` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCwekGshQ9vFjOE/v7EzMHBaBMheh/VytKBxngQGuF5Iy6g4n178DOU9AiEUxsmeYjgteUrruUVtwzpa7FZ0SCPDUw2+JcKtetCkEG2YK/Uwn8G9WeKyjJ6P7SqS3GrYLFs6ky+MfCKxO1GDe+cTMG2kRefypciOB+M6SeuTHqFbwIDAQAB` | Automatic |
+| TXT | `send` | `v=spf1 include:amazonses.com ~all` | Automatic |
+| CNAME | `rsend` | `send.forge.rmta.net` | Automatic |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` | Automatic |
+| TXT | `resend._domainkey.reply` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDEoAGSZ+5jMpxNGGdxiENqDWglMifPL1BtNbABGm/Rny7ihMdiKHm+rPkOtTXI2dr1R0S+WbiuuKOCQegoFZ1soTeo3ILCGN/A2+os3on4AEJGwE1J96gT+RzDoW73dW7fUdN7a76d238IeWWo0P2R17acHaUFkL8GJXKvwdUUnQIDAQAB` | Automatic |
+
+2. **Mail Settings** → choose **Custom MX** and add these rows. The first five keep your forwarding (R2) working:
+
+| Host | Mail server | Priority |
+|---|---|---|
+| `@` | `eforward1.registrar-servers.com` | 10 |
+| `@` | `eforward2.registrar-servers.com` | 10 |
+| `@` | `eforward3.registrar-servers.com` | 10 |
+| `@` | `eforward4.registrar-servers.com` | 15 |
+| `@` | `eforward5.registrar-servers.com` | 20 |
+| `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 |
+| `reply` | `receive-euw1.forge.rmta.net` | 10 |
+
+3. Host Records: keep (or add) TXT `@` = `v=spf1 include:spf.efwd.registrar-servers.com ~all`. Namecheap's forwarding needs it.
+4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
+
+### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (Namecheap, ~5 min)
+**Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
+**Where:** Namecheap → Domain List → Manage → **Redirect Email**.
+1. Add forwarders: `bilal.khan` → your gmail; `accounts` → your gmail; `operations` → your gmail; `team` → your gmail.
+2. Save. In the input session I send a test to bilal.khan@ and we check it lands in your gmail.
+3. If Namecheap says forwarding only works in "Email Forwarding" mode (it can conflict with R1's Custom MX), use the free **ImprovMX** instead (https://improvmx.com):
+   - add the domain and the same four aliases;
+   - in R1, replace the five `eforward` rows with `mx1.improvmx.com` (10) and `mx2.improvmx.com` (20);
+   - replace the `@` SPF with `v=spf1 include:spf.improvmx.com ~all`.
+
+### R3. Rotate the Resend API key: it was exposed (Resend, ~5 min)
+**Why:** The current key was exposed. The new one must be **Full access**, because n8n reads cold-email replies with it.
+**Where:** https://resend.com/api-keys
+1. **Create API Key** → name `Keystone n8n (Dec 2026)` → Permission **Full access** → Domain **All domains** → Add. Copy the key (`re_…`); you only see it once.
+2. n8n → https://keystoneconsultancy.app.n8n.cloud/home/credentials → open **Header Auth account 2** → Value = `Bearer ` + the new key → **Save**.
+3. Tell me "key in n8n". I run `scripts/email-test.js` (1 execution). Pass: `PASS: Resend accepted the email`.
+4. When I confirm the pass: back at https://resend.com/api-keys → the **old** key → **…** → Delete.
+5. I'll then open a secure form for the same new key, so my own setup checks keep working. You paste it there, never in chat.
+
+### Already done (5 Dec, no input needed)
+- Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.
+- Resend webhook `d5e3b9eb-276e-4f5c-a227-1116da12670b` → `https://keystoneconsultancy.app.n8n.cloud/webhook/ks-resend-events` for `email.received`, `email.bounced`, `email.complained`.
+  - **Test once the domain is verified and KS Cold Outreach is on:** reply to a test cold email and check Airtable → Prospects shows the reply.
+- Replies to interested leads go out from **Bilal Khan | Keystone &lt;bilal.khan@keystoneconsultancyuk.co.uk&gt;** (checked in code and by test).
+
 ## Step 1: alerts
 ```bash
 NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js alerts
