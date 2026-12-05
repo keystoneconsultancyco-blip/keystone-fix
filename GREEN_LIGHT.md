@@ -200,6 +200,15 @@ No real money moves in test mode.
    - free audit for High-value leads: `audit_free_link`. Don't post it publicly.
 6. Already done on 5 Dec: the November "hold" Stripe link I made was **deactivated**, so it can't bypass the new flow. Your own older link `buy.stripe.com/eVqdRa…` charges £100 straight away and skips all of this. Archive it in Stripe → Payment links if nothing else uses it.
 
+### P1. Twilio phone number (BLOCKED until your HMRC UTR arrives; then ~30 min + Twilio's review)
+**Why:** The AI phone booking, SMS alerts and YES/NO-by-text all need a UK number. Twilio requires a verified business (regulatory bundle) before it sells a UK number, and as a sole trader that needs your UTR. Everything else is ready: see `docs/TWILIO_SETUP.md`.
+**Where:** https://console.twilio.com → Phone Numbers → **Regulatory Compliance** → Bundles, then Phone Numbers → **Buy a number**.
+1. **Regulatory bundle:** Create a bundle → country **United Kingdom**, number type **Local**, end-user type **Business** (sole trader). Enter your business details, address and UTR, and upload the proof Twilio asks for. These are yours only; I never enter them. Submit, then wait for approval (Twilio says usually 1–3 business days).
+2. **Buy the number:** once approved, Buy a number → United Kingdom → Local, Voice + SMS → pick one (a Slough 01753 number suits). Assign the approved bundle. About £1–£4/month; your decision.
+3. **Rotate the Auth Token** (the old one was exposed in November): Console home → Account Info → Auth Token → **Rotate / create secondary**, promote it, then n8n → credentials → **Twilio** → paste the Account SID and the new token → Save.
+4. **Keystone Settings:** `twilio_account_sid` = `AC…`, `alert_sms_to` = your mobile (`+447…`), `twilio_from` = the new number (`+441…`). Fill `twilio_from` last.
+5. Tell me "number in". I connect it (either KS Switch-On at its next run, or `node ops/scripts/twilio-configure.js --enable-sms` straight away with no n8n executions; for that one you put the SID, token and number SID in `.env`, from `.env.example`), switch on SMS alerts, re-run the Vapi setup, and we do the 4-call test in `docs/TWILIO_SETUP.md` together (about 25 executions).
+
 ### T1. Before any cold call: screen numbers against TPS / CTPS (~10 min to set up)
 **Why:** UK law (PECR) bans marketing calls to numbers on the **Corporate TPS** (companies) or the **TPS** (individuals and sole traders) unless they've agreed to hear from you. Breaches are fined by the ICO. The cold-call script in `docs/audit-call-scripts.md` assumes you screen first. Cold *emails* don't need this: they rely on the Companies House check (C1).
 **Where:** https://www.tpsonline.org.uk (official registers, and the screening services they license) · ICO guidance: https://ico.org.uk → search "telephone marketing".

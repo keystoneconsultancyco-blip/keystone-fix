@@ -139,3 +139,11 @@ test('rendered HTML escapes user content', () => {
   assert.doesNotMatch(html, /<script>x/);
   assert.match(html, /Nothing has been sent to your customer/);
 });
+
+test('notices to Bilal: email always; SMS too once Twilio exists and sms_alerts is on', () => {
+  const O = require('../lib/opsmanager');
+  assert.deepEqual(O.channels({}), { sms: false, email: true, smsReady: false });
+  assert.deepEqual(O.channels({ twilio_from: '+441', alert_sms_to: '+447', sms_alerts: 'off' }), { sms: false, email: true, smsReady: false });
+  assert.deepEqual(O.channels({ twilio_from: '+441', alert_sms_to: '+447', sms_alerts: 'on' }), { sms: true, email: true, smsReady: true });
+  assert.deepEqual(O.channels({ twilio_from: '+441', alert_sms_to: '+447', sms_alerts: 'on', ops_channel: 'sms' }), { sms: true, email: false, smsReady: true });
+});

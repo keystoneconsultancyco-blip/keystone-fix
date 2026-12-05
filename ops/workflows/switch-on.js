@@ -123,7 +123,7 @@ const prior = $json;
 // Arrives here from: probe / login failure, number not found, or after setting the webhooks.
 const fromSet = prior.statusCode !== undefined;
 if (fromSet && prior.statusCode < 300) {
-  const W = [R.write.airtable(R.airtableUpsert(AIRTABLE.baseId, AIRTABLE.tables.settings, ['Setting'], [{ 'Setting': 'twilio_connected', 'Value': p.number }]))];
+  const W = [R.write.airtable(R.airtableUpsert(AIRTABLE.baseId, AIRTABLE.tables.settings, ['Setting'], [{ 'Setting': 'twilio_connected', 'Value': p.number }].concat(p.ctx.S.alert_sms_to ? [{ 'Setting': 'sms_alerts', 'Value': 'on' }] : [])))];
   // The demo client uses Keystone's own number for the live test call (only if it still has a placeholder).
   if (p.ctx.demo && (!p.ctx.demo.phone || /^\\+?447700900/.test(p.ctx.demo.phone.replace(/\\s/g, '')))) W.push(R.write.airtable(R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.clients, [{ id: p.ctx.demo.id, fields: { 'Business phone number': p.number } }])));
   return { json: { writes: W, notices: [{ kind: 'info', text: 'Twilio number ' + p.number + ' is connected: calls go to the Keystone phone menu (IVR) and texts go to the Ops Manager, so you can reply YES/NO by SMS.' + (p.ctx.S.alert_sms_to ? ' SMS alerts are now on.' : ' Last step: put your mobile in Keystone Settings > alert_sms_to to switch SMS alerts on.') + ' Then do the test call in docs/PHONE_LIVE_TEST.md.' }] } };

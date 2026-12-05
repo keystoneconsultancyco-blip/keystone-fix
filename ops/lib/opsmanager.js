@@ -11,12 +11,14 @@ function settingsMap(records) {
 }
 
 // Which channel(s) to use for Bilal. Business escalations use the same SMS switch.
+// Notices to Bilal: always email; plus SMS once the Twilio number exists AND sms_alerts = on (one switch for texts,
+// shared with Keystone – Error Alerts). ops_channel = email | sms | both overrides.
 function channels(S) {
-  const smsReady = !!(S.twilio_from && S.alert_sms_to);
+  const smsReady = !!(S.twilio_from && S.alert_sms_to) && S.sms_alerts !== 'off';
   const mode = (S.ops_channel || 'auto').toLowerCase();
   if (mode === 'email' || !smsReady) return { sms: false, email: true, smsReady };
-  if (mode === 'both') return { sms: true, email: true, smsReady };
-  return { sms: true, email: false, smsReady };
+  if (mode === 'sms') return { sms: true, email: false, smsReady };
+  return { sms: true, email: true, smsReady };
 }
 
 function approvalCode() { return String(Math.floor(1000 + Math.random() * 9000)); }

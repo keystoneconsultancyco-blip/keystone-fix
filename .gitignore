@@ -5,3 +5,7 @@ n8n/workflows/ks-test-calendar-helper.json
 n8n/workflows/ks-test-sheets-helper.json
 __pycache__/
 *.pyc
+
+# local secrets (Twilio etc.): never committed
+.env
+ops/.env

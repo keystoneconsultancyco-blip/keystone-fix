@@ -65,7 +65,18 @@ test('twilio number filled + SID -> calls to IVR, texts to Ops Manager, demo cli
   assert.match(form, /VoiceUrl=.*twilio%2Finbound-call/); assert.match(form, /SmsUrl=.*ks-ops-sms/);
   const settings = x.writes.filter((w) => w.url.includes('tblpgFrCOqt5H5yFn')).flatMap((w) => w.body.records.map((rec) => rec.fields));
   assert.ok(settings.some((f) => f.Setting === 'twilio_connected' && f.Value === '+441234567890'));
+  assert.ok(!settings.some((f) => f.Setting === 'sms_alerts'), 'no mobile yet, so SMS alerts stay off');
   assert.ok(x.writes.some((w) => w.url.includes('tbl3vmAkTQlzaU9ac') && w.body.records[0].fields['Business phone number'] === '+441234567890'));
+});
+
+test('twilio number connected + mobile filled -> SMS alerts switched on', async () => {
+  const x = setup({ twilio_from: '+441234567890', twilio_account_sid: SID, alert_sms_to: '+447700900111' },
+    { 'Twilio: find number': () => ({ body: { incoming_phone_numbers: [{ sid: 'PN1' }] } }),
+      'Twilio: set webhooks': () => ({ body: { sid: 'PN1' } }) });
+  const r = await simulate(wf, { start: '4 times a day', items: [{}], mocks: x.m });
+  assert.deepEqual(r.errors, []);
+  const settings = x.writes.filter((w) => w.url.includes('tblpgFrCOqt5H5yFn')).flatMap((w) => w.body.records.map((rec) => rec.fields));
+  assert.ok(settings.some((f) => f.Setting === 'sms_alerts' && f.Value === 'on'));
 });
 
 test('twilio number without SID -> asks Bilal once for the Account SID', async () => {
