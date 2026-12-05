@@ -19,7 +19,8 @@ const nodes = [
   n.code('Load', `
 const { requests: R } = KS;
 const list = (t, o) => R.airtableList(AIRTABLE.baseId, AIRTABLE.tables[t], o);
-const base = "AND({Potential} = 'High potential', {Email} != '', {Sent on} = '', NOT({Do not email}), OR({Status} = 'New - review', {Status} = ''))";
+// Inbound leads (website quote tool, audits, referrals) are never cold-emailed: only prospects Client Hunter found.
+const base = "AND({Potential} = 'High potential', {Email} != '', {Sent on} = '', NOT({Do not email}), NOT(OR({Source} = 'Website', {Source} = 'Audit', {Source} = 'Referral')), OR({Status} = 'New - review', {Status} = ''))";
 return [
   ['settings', list('settings', { maxRecords: 100 })],
   ['toCheck', list('prospects', { formula: "AND(" + base + ", {Companies House checked at} = BLANK())", maxRecords: 25 })],

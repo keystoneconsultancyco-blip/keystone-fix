@@ -52,12 +52,14 @@ function apply(req, S = {}) {
   const out = JSON.parse(JSON.stringify(req || {}));
   const body = out.body || (out.body = {});
   const kind = KINDS.includes(out.sender) ? out.sender : 'operations';
-  delete out.sender;
+  const keepReplyTo = !!out.keepReplyTo && !!body.reply_to;
+  delete out.sender; delete out.keepReplyTo;
   const A = addresses(S);
   const internal = isInternal(body.to, S);
   if (isKeystoneSender(body.from, S)) {
-    body.from = A.verified ? A[kind] : TEST_FROM;
-    body.reply_to = internal ? A.replyTo : kind === 'team' ? A.teamReplyTo : A.clientContact;
+    // Before the domain is verified Resend only allows its test address, but the display name can still be right.
+    body.from = A.verified ? A[kind] : `${(String(A[kind]).match(/^(.*?)\s*</) || [])[1] || 'Keystone'} <onboarding@resend.dev>`;
+    if (!keepReplyTo) body.reply_to = internal ? A.replyTo : kind === 'team' ? A.teamReplyTo : A.clientContact;
   } else if (!body.reply_to) {
     body.reply_to = internal ? A.replyTo : A.clientContact;
   }

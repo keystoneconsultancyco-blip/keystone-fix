@@ -96,6 +96,7 @@ test('verify: right code -> from-prices only, lead saved (Website, free-mail fla
   assert.match(out.cta, /£100 \(normally £750\)/);
   const lead = x.writes.find((w) => w.url && w.url.includes('tblnjK4LLfZSqiGRc')).body.records[0].fields;
   assert.equal(lead.Source, 'Website'); assert.equal(lead['Free-mail address'], true); assert.equal(lead['Marketing consent'], true); assert.ok(lead['Unsubscribe token']);
+  assert.match(lead['Website quote'], /^Shown \d{4}-\d\d-\d\d: setup from £2700, Growth from £1500\/month \(AI Phone Booking, Invoice Automation\)$/);
   assert.ok(x.writes.some((w) => w.url && w.url.endsWith('/ks-agent-lead-researcher') && w.body.stage === 'score' && w.body.prospectId === 'recNewLead'));
   assert.ok(x.writes.some((w) => w.url && w.url.includes('tblEYlJXiMuNdRYkw') && w.body.records[0].fields.Verified === true));
 });
@@ -108,4 +109,23 @@ test('verify: wrong code counts an attempt; expired and locked codes refused', a
   assert.equal(resp(await simulate(wf, { start: 'Calc verify', items: [{ body: { requestId: 'abc', code: '482913' } }], mocks: b.m })).reason, 'expired');
   const c = verifyMocks(reqRow({ Attempts: 3 }));
   assert.equal(resp(await simulate(wf, { start: 'Calc verify', items: [{ body: { requestId: 'abc', code: '482913' } }], mocks: c.m })).reason, 'locked');
+});
+
+test('Task 4: code email from The Keystone Team, replies to bilal.khan@, 10-minute expiry', async () => {
+  const c = startMocks({ S: settings({ domain_status: 'Verified', sending_domain: 'keystoneconsultancyuk.co.uk', email_from: 'Bilal Khan | Keystone <bilal.khan@keystoneconsultancyuk.co.uk>', client_contact_email: 'bilal.khan@keystoneconsultancyuk.co.uk' }) });
+  c.m['Email sender settings'] = () => ({ statusCode: 200, body: { records: settings({ domain_status: 'Verified', sending_domain: 'keystoneconsultancyuk.co.uk' }) } });
+  await simulate(wf, { start: 'Calc start', items: [form({ email: 'owner@acme-plumbing.co.uk' })], mocks: c.m });
+  const mail = c.writes.find((w) => w.url === 'https://api.resend.com/emails').body;
+  assert.equal(mail.from, 'The Keystone Team <team@keystoneconsultancyuk.co.uk>'); assert.equal(mail.reply_to, 'bilal.khan@keystoneconsultancyuk.co.uk');
+  assert.match(mail.text, /It lasts 10 minutes/);
+  const row = c.writes.find((w) => w.url && w.url.includes('tblEYlJXiMuNdRYkw')).body.records[0].fields;
+  const mins = (Date.parse(row.Expires) - Date.now()) / 60000; assert.ok(mins > 9 && mins <= 10, 'expires in 10 minutes');
+  assert.equal(C.MAX_ATTEMPTS, 3);
+});
+
+test('Task 4: inbound website leads are never cold-emailed', () => {
+  const all = build({ write: false }).workflows;
+  const cold = all['KS Cold Outreach'].nodes.find((n) => n.name === 'Load').parameters.jsCode;
+  const draft = all['KS Agent - Outreach'].nodes.find((n) => n.name === 'Plan reads').parameters.jsCode;
+  for (const code of [cold, draft]) assert.match(code, /NOT\(OR\(\{Source\} = 'Website', \{Source\} = 'Audit', \{Source\} = 'Referral'\)\)/);
 });

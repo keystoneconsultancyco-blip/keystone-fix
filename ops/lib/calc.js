@@ -4,7 +4,7 @@
 const P = require('./pricing');
 
 const LIMIT_PER_DAY = 3;
-const CODE_MINUTES = 15;
+const CODE_MINUTES = 10;
 const MAX_ATTEMPTS = 3;
 const BANDS = { under500k: 'Under £500k', '500k-1m': '£500k–£1M', '1m-3m': '£1M–£3M', '3m-10m': '£3M–£10M', over10m: 'Over £10M' };
 const SERVICE_KEYS = ['invoicing', 'phone', 'quotes', 'reporting'];
@@ -93,8 +93,8 @@ function results(services) {
 
 function codeEmail(name, code) {
   const first = String(name || '').split(' ')[0] || 'there';
-  const text = `Hi ${first},\n\nYour Keystone verification code is ${code}\n\nIt lasts 15 minutes. If you did not ask for an estimate, ignore this email.\n\nKeystone`;
-  const html = `<div style="font-family:Arial,sans-serif;max-width:520px"><p>Hi ${first.replace(/[<>&"]/g, '')},</p><p>Your Keystone verification code is</p><p style="font-size:28px;letter-spacing:6px;font-weight:bold">${code}</p><p>It lasts 15 minutes. If you did not ask for an estimate, ignore this email.</p><p>Keystone</p></div>`;
+  const text = `Hi ${first},\n\nYour Keystone verification code is ${code}\n\nIt lasts ${CODE_MINUTES} minutes. If you did not ask for an estimate, ignore this email.\n\nThe Keystone Team`;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px"><p>Hi ${first.replace(/[<>&"]/g, '')},</p><p>Your Keystone verification code is</p><p style="font-size:28px;letter-spacing:6px;font-weight:bold">${code}</p><p>It lasts ${CODE_MINUTES} minutes. If you did not ask for an estimate, ignore this email.</p><p>The Keystone Team</p></div>`;
   return { subject: `Your Keystone code: ${code}`, text, html };
 }
 

@@ -31,7 +31,7 @@ const S = O.settingsMap(${okBody('Get settings (start)')}.records);
 const v = C.validateStart(C.parseBody(w.body));
 const ipHash = C.hash(C.clientIp(w.headers), 'ip|' + (S.agent_run_token || ''));
 const f = "AND(IS_SAME({Created}, NOW(), 'day'), OR({Email} = " + Lg.formulaString(v.x.email || 'none') + ", {IP hash} = " + Lg.formulaString(ipHash) + '))';
-return [{ json: { v, ipHash, S: { salt: S.agent_run_token || '', website_calculator: S.website_calculator, domain_status: S.domain_status, email_from: S.email_from }, req: R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.calcRequests, { formula: f, fields: ['Email', 'IP hash'], maxRecords: 20 }) } }];`, { libs: L }),
+return [{ json: { v, ipHash, S: { salt: S.agent_run_token || '', website_calculator: S.website_calculator, domain_status: S.domain_status, email_from: S.email_from, client_contact_email: S.client_contact_email }, req: R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.calcRequests, { formula: f, fields: ['Email', 'IP hash'], maxRecords: 20 }) } }];`, { libs: L }),
   n.airtableHttp('Get recent requests', 'GET'),
   n.code('Start: decide', `
 const { calc: C, requests: R, registry: Rg } = KS;
@@ -49,7 +49,8 @@ const now = new Date();
 const mail = C.codeEmail(v.x.name, code);
 return reply(200, { ok: true, requestId, message: 'We have emailed a 6-digit code to ' + v.x.email + '. It lasts 15 minutes.' }, [
   R.write.airtable(R.airtableCreate(AIRTABLE.baseId, AIRTABLE.tables.calcRequests, [{ 'Request ID': requestId, 'Email': v.x.email, 'IP hash': x.ipHash, 'Code hash': C.hash(code, S.salt), 'Expires': new Date(now.getTime() + C.CODE_MINUTES * 60000).toISOString(), 'Attempts': 0, 'Verified': false, 'Data JSON': JSON.stringify(v.x), 'Created': now.toISOString() }])),
-  R.write.email(R.email({ from: S.email_from || R.EMAIL_FROM, to: [v.x.email], subject: mail.subject, html: mail.html, text: mail.text })),
+  // From The Keystone Team; replies go to bilal.khan@ (not the cold-email reply inbox).
+  R.write.email(Object.assign(R.email({ sender: 'team', from: S.email_from || R.EMAIL_FROM, to: [v.x.email], subject: mail.subject, html: mail.html, text: mail.text, replyTo: S.client_contact_email || 'bilal.khan@keystoneconsultancyuk.co.uk' }), { keepReplyTo: true })),
 ]);`, { libs: L }),
   cors('Start: respond'),
 
@@ -84,7 +85,10 @@ const d = x.data;
 const existing = ((${okBody('Find prospect')}).records || [])[0];
 const dom = d.email.split('@')[1];
 const free = C.isFreeMail(d.email);
-const fields = { 'Contact name': d.name, 'Email': d.email, 'Revenue band': C.BANDS[d.revenueBand], 'Free-mail address': free, 'Signed up at': new Date().toISOString(),
+const q = C.results(d.services);
+// The quote shown to them, saved with the lead (inbound: never cold-emailed, see Source = Website in the outreach filters).
+const quote = 'Shown ' + new Date().toISOString().slice(0, 10) + ': setup from £' + q.setupFrom + ', ' + q.packageName + ' from £' + q.monthlyFrom + '/month' + (q.services && q.services.length ? ' (' + q.services.join(', ') + ')' : ' (no services ticked)');
+const fields = { 'Contact name': d.name, 'Email': d.email, 'Revenue band': C.BANDS[d.revenueBand], 'Free-mail address': free, 'Signed up at': new Date().toISOString(), 'Website quote': quote,
   ...(d.services.length ? { 'Services wanted': d.services.map((s) => Sc.SERVICE_FIELD[s]) } : {}), ...(d.consent ? { 'Marketing consent': true } : {}) };
 const req = existing
   ? R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.prospects, [{ id: existing.id, fields: { ...fields, ...(existing.fields['Unsubscribe token'] ? {} : { 'Unsubscribe token': C.randomId(32) }) } }])

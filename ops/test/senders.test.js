@@ -22,7 +22,7 @@ test('three senders once the domain is verified; clients reply to bilal.khan@, B
 });
 test('before verification: test sender; clients never see a gmail; no hello@ anywhere', () => {
   const r = Sd.apply(mail('personal', 'Keystone <hello@keystoneconsultancyuk.co.uk>'), { ...LIVE, domain_status: 'Waiting for DNS' });
-  assert.equal(r.body.from, Sd.TEST_FROM); assert.equal(r.body.reply_to, 'bilal.khan@keystoneconsultancyuk.co.uk');
+  assert.equal(r.body.from, 'Bilal Khan | Keystone <onboarding@resend.dev>', 'test address, right display name'); assert.equal(r.body.reply_to, 'bilal.khan@keystoneconsultancyuk.co.uk');
   assert.ok(!/gmail/.test(r.body.reply_to));
   assert.ok(!JSON.stringify(Sd.addresses(LIVE)).includes('hello'));
 });

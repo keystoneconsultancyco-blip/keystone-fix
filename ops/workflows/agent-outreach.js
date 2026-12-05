@@ -17,7 +17,7 @@ module.exports = makeAgent({
   reads: `
 if (input.stage === 'send') return [['prospect', list('prospects', { formula: 'RECORD_ID() = ' + Lg.formulaString(input.prospectId || 'none'), maxRecords: 1 })]];
 return [
-  ['toDraft', list('prospects', { formula: "AND({Potential} = 'High potential', {Email} != '', {Sent on} = '', {Cold email OK} = 'Yes', NOT({Do not email}), OR({Email approval} = '', {Email approval} = 'Edit requested'), OR({Status} = 'New - review', {Status} = ''))", maxRecords: Number(input.max) || 8, sort: [{ field: 'Fit score', direction: 'desc' }] })],
+  ['toDraft', list('prospects', { formula: "AND({Potential} = 'High potential', {Email} != '', {Sent on} = '', {Cold email OK} = 'Yes', NOT({Do not email}), NOT(OR({Source} = 'Website', {Source} = 'Audit', {Source} = 'Referral')), OR({Email approval} = '', {Email approval} = 'Edit requested'), OR({Status} = 'New - review', {Status} = ''))", maxRecords: Number(input.max) || 8, sort: [{ field: 'Fit score', direction: 'desc' }] })],
   ['approvedSent', list('prospects', { formula: "AND({Email approval} = 'Sent', {Outreach mode} != 'Automatic')", fields: ['Company'], maxRecords: 25 })],
   ['toSend', list('prospects', { formula: "AND({Email approval} = 'Approved - send', {Sent on} = '', {Email} != '', NOT({Do not email}))", maxRecords: 20 })],
   ['agentSettings', list('agentSettings', { maxRecords: 50 })],
