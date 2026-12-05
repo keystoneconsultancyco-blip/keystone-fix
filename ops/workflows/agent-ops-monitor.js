@@ -1,5 +1,5 @@
 'use strict';
-// KS Agent - Ops Monitor (twice a day, no AI). Sits on top of the instant failure alerts (KS Ops - Failure Alerts):
+// KS Agent - Ops Monitor (twice a day, no AI). Sits on top of the instant failure alerts (Keystone – Error Alerts, was KS Ops - Failure Alerts):
 // checks that every workflow that should be on is still on, counts failures in the last hour/day,
 // and alerts Bilal once per new problem (not every run). Also tracks n8n's monthly execution allowance (lib/usage.js)
 // and emails Bilal once at 80% and once at 100%.

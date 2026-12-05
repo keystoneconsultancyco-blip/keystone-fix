@@ -101,13 +101,12 @@ test('failure alert: unknown client and template placeholders are ignored', () =
   assert.match(a.customerAffected, /^POSSIBLY/);
 });
 
-test('alert throttle: one SMS per 30 min, email per 10 min, counts repeats', () => {
+test('alert throttle: at most one alert per workflow per 15 minutes, repeats counted', () => {
   const st = {};
   const t0 = new Date('2026-11-08T10:00:00Z');
   assert.deepEqual(Al.throttle(st, 'wf', t0), { sendSms: true, sendEmail: true, repeats: 0 });
   assert.deepEqual(Al.throttle(st, 'wf', new Date(t0.getTime() + 5 * 60000)), { sendSms: false, sendEmail: false, repeats: 0 });
-  const r = Al.throttle(st, 'wf', new Date(t0.getTime() + 11 * 60000));
-  assert.deepEqual(r, { sendSms: false, sendEmail: true, repeats: 1 });
-  assert.equal(Al.throttle(st, 'wf', new Date(t0.getTime() + 31 * 60000)).sendSms, true);
-  assert.equal(Al.throttle(st, 'other', t0).sendSms, true);
+  assert.deepEqual(Al.throttle(st, 'wf', new Date(t0.getTime() + 14 * 60000)), { sendSms: false, sendEmail: false, repeats: 1 });
+  assert.deepEqual(Al.throttle(st, 'wf', new Date(t0.getTime() + 15 * 60000)), { sendSms: true, sendEmail: true, repeats: 2 });
+  assert.equal(Al.throttle(st, 'other', t0).sendEmail, true, 'each workflow has its own limit');
 });

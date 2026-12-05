@@ -266,8 +266,8 @@
     ]
   },
   {
-    "name": "KS Ops - Failure Alerts",
-    "file": "n8n/workflows/ks-ops-failure-alerts.json",
+    "name": "Keystone – Error Alerts",
+    "file": "n8n/workflows/keystone-error-alerts.json",
     "nodes": 16,
     "attachErrorWorkflow": false,
     "webhooks": [],

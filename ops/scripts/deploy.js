@@ -1,7 +1,7 @@
 'use strict';
 // Deploys NEW Keystone workflows (names starting "KS ") to n8n Cloud.
 // Safety: refuses to create, update or delete any workflow whose name starts with "[Stock]".
-// Usage: node scripts/deploy.js "KS Ops - Failure Alerts" ["KS ..."]   (no args = all KS workflows)
+// Usage: node scripts/deploy.js "Keystone – Error Alerts" ["KS ..."]   (no args = all KS workflows)
 // The n8n key is added by the environment's proxy (network secrets); see scripts/secrets.js.
 const { build } = require('./build-workflows');
 
@@ -26,14 +26,15 @@ async function deploy(names) {
   const creds = await listAll('/credentials');
   const credId = (type, name) => (creds.find((c) => c.type === type && c.name === name) || {}).id;
   const live = await listAll('/workflows');
-  const alertWf = live.find((w) => w.name === 'KS Ops - Failure Alerts');
+  const ALERTS = ['Keystone – Error Alerts', 'KS Ops - Failure Alerts'];
+  const alertWf = live.find((w) => ALERTS.includes(w.name));
   const targets = Object.values(workflows).filter((w) => !names.length || names.includes(w.name));
   const results = [];
   // KS_DEPLOY_KEEP_OFF=1: update workflows but never switch them on (GREEN_LIGHT.md step 0b).
   const allowOn = process.env.KS_DEPLOY_KEEP_OFF === '1' ? false : await require('./pause').mayActivate();
   if (!allowOn) console.error('Workflows are deployed switched OFF (system PAUSED or KS_DEPLOY_KEEP_OFF=1).');
   for (const wf of targets) {
-    if (!/^KS /.test(wf.name) || /^\[Stock\]/.test(wf.name)) { results.push({ name: wf.name, skipped: 'not a KS workflow' }); continue; }
+    if (!/^(KS |Keystone )/.test(wf.name) || /^\[Stock\]/.test(wf.name)) { results.push({ name: wf.name, skipped: 'not a KS workflow' }); continue; }
     const wants = true;
     const missingSoft = [];
     const nodes = wf.nodes.map((nd) => {
@@ -55,10 +56,11 @@ async function deploy(names) {
     for (const k of Object.keys(connections)) connections[k].main = connections[k].main.map((outs) => (outs || []).filter((c) => !dropped.includes(c.node)));
     const missing = keptNodes.flatMap((nd) => Object.values(nd.credentials || {}).filter((c) => !c.id).map((c) => `${nd.name}: ${c.name}`));
     const settings = { executionOrder: 'v1', timezone: 'Europe/London', saveManualExecutions: true, saveDataErrorExecution: 'all', saveDataSuccessExecution: 'all' };
-    const errorTarget = live.find((w) => w.name === 'KS Ops - Failure Alerts') || alertWf;
-    if (wf.name !== 'KS Ops - Failure Alerts' && errorTarget) settings.errorWorkflow = errorTarget.id;
+    const errorTarget = live.find((w) => ALERTS.includes(w.name)) || alertWf;
+    if (!ALERTS.includes(wf.name) && errorTarget) settings.errorWorkflow = errorTarget.id;
     const body = { name: wf.name, nodes: keptNodes, connections, settings };
-    const existing = live.find((w) => w.name === wf.name);
+    // The alerts workflow was renamed (same id): match the old name too, so it is updated in place, not duplicated.
+    const existing = live.find((w) => w.name === wf.name) || (ALERTS.includes(wf.name) ? live.find((w) => ALERTS.includes(w.name)) : undefined);
     if (existing) {
       // Back up the live version first (never overwrite without a copy).
       const cur = await api('GET', '/workflows/' + existing.id);

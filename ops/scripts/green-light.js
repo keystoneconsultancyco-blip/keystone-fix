@@ -15,9 +15,12 @@ const BEFORE = path.join(__dirname, '../../n8n/backups/2026-11-11-pause/_active_
 
 // Built during the pause (never active before it), switched on at GREEN LIGHT too.
 const NEW_SINCE_PAUSE = ['KS Audit Flow', 'KS Cold Outreach'];
+// Renamed since the pause (same workflow id): new name -> name in _active_before_pause.json.
+const RENAMED = { 'Keystone – Error Alerts': 'KS Ops - Failure Alerts' };
+const beforeName = (n) => Object.keys(RENAMED).find((k) => RENAMED[k] === n) || n;
 const STAGES = {
   // 1. Alerts first, so anything that breaks later is reported.
-  alerts: ['KS Ops - Notify', 'KS Ops - Failure Alerts'],
+  alerts: ['KS Ops - Notify', 'Keystone – Error Alerts'],
   // 2. Client services (sub-workflows before the workflows that call them).
   core: ['[Stock] Invoice Automation - Client Config', '[Stock] Phone Booking - Client Config',
     '[Stock] Invoice Automation', '[Stock] Invoice Automation - Sheet Poller', '[Stock] Monthly Reporting',
@@ -57,7 +60,7 @@ const hook = (p, opts = {}) => fetch(N8N + '/webhook/' + p, { redirect: 'manual'
 
 async function activate(names) {
   const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8'));
-  const wasOn = new Set(before.filter((w) => w.active).map((w) => w.name));
+  const wasOn = new Set(before.filter((w) => w.active).map((w) => beforeName(w.name)));
   const all = await workflows();
   for (const name of names) {
     const w = all.find((x) => x.name === name);
@@ -137,7 +140,7 @@ async function status() {
     return;
   }
   if (stage === 'check') {
-    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => w.name).concat(NEW_SINCE_PAUSE);
+    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => beforeName(w.name)).concat(NEW_SINCE_PAUSE);
     const on = new Set((await workflows()).filter((w) => w.active).map((w) => w.name));
     const missing = before.filter((n) => !on.has(n));
     console.log(`Active now: ${on.size}. Active before the pause: ${before.length}. Missing: ${missing.length ? missing.join(', ') : 'none'}`);

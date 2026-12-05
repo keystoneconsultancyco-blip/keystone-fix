@@ -59,22 +59,23 @@ function buildAlert(payload, extra = {}) {
   const found = extra.clientId ? { clientId: extra.clientId, all: [extra.clientId] } : findClientId(extra.executionData);
   const clientLabel = found.clientId ? `${extra.clientName ? extra.clientName + ' ' : ''}(${found.clientId})` : (found.all.length > 1 ? `several: ${found.all.join(', ')}` : 'not identified (Keystone-wide or before client lookup)');
   const plain = `${cause.text}${svc ? ` Service: ${svc}.` : ''}${node ? ` Step: "${node}".` : ''}`;
-  const url = ex.url || '';
+  const url = ex.url || (ex.id && payload.workflow && payload.workflow.id ? `https://keystoneconsultancy.app.n8n.cloud/workflow/${payload.workflow.id}/executions/${ex.id}` : '');
+  const when = (extra.now || new Date()).toLocaleString('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' (UK time)';
   const sms = `KEYSTONE ${impact.level}: "${wfName}" failed. Client: ${clientLabel}. Customer/call affected: ${impact.customer.split('.')[0]}. ${cause.text} Details emailed.`.slice(0, 320);
   const subject = `[Keystone ${impact.level}] ${wfName} failed (${found.clientId || 'client unknown'})`;
   const rows = [
-    ['Workflow', wfName], ['Client', clientLabel], ['Customer or call affected?', impact.customer],
-    ['What went wrong', plain], ['Suggested fix', cause.fix], ['Raw error', message], ['Execution', url || ex.id || 'n/a'],
-    ['Time', new Date().toISOString()],
+    ['Workflow', wfName], ['Failed node', node || 'unknown'], ['Error message', message], ['Time', when], ['Execution', url || ex.id || 'n/a'],
+    ['Client', clientLabel], ['Customer or call affected?', impact.customer], ['What went wrong', plain], ['Suggested fix', cause.fix],
   ];
   const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n');
   const html = `<div style="font-family:Arial,sans-serif;max-width:640px"><h2 style="color:${impact.level === 'URGENT' ? '#b91c1c' : '#b45309'}">${escapeHtml(subject)}</h2><table style="border-collapse:collapse;width:100%">${rows.map(([k, v]) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee;font-weight:bold;vertical-align:top;width:180px">${escapeHtml(k)}</td><td style="padding:6px 8px;border-bottom:1px solid #eee">${k === 'Execution' && url ? `<a href="${escapeHtml(url)}">${escapeHtml(url)}</a>` : escapeHtml(v)}</td></tr>`).join('')}</table></div>`;
-  return { level: impact.level, workflow: wfName, clientId: found.clientId, customerAffected: impact.customer, plain, fix: cause.fix, message, node, executionId: ex.id || null, url, sms, subject, text, html };
+  return { when, level: impact.level, workflow: wfName, clientId: found.clientId, customerAffected: impact.customer, plain, fix: cause.fix, message, node, executionId: ex.id || null, url, sms, subject, text, html };
 }
 
-// Throttle so a poller failing every 5 minutes doesn't send 12 texts an hour.
+// Rate limit: at most one alert (email, and SMS when switched on) per workflow per 15 minutes; repeats are counted
+// and reported in the next alert. Throttle so a poller failing every 5 minutes doesn't send 12 alerts an hour.
 // state: workflow static data object. Returns {sendSms, sendEmail, repeats}.
-function throttle(state, key, now, { smsEveryMins = 30, emailEveryMins = 10 } = {}) {
+function throttle(state, key, now, { smsEveryMins = 15, emailEveryMins = 15 } = {}) {
   state.alerts = state.alerts || {};
   const s = state.alerts[key] || { lastSms: 0, lastEmail: 0, suppressed: 0 };
   const t = now.getTime();
