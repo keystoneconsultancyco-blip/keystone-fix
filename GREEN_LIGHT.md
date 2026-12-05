@@ -157,6 +157,49 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
 1. When the first client signs: upgrade to **Pro**. The payment is yours.
 2. Then set Keystone Settings `n8n_monthly_executions` = `10000`, so the 80% usage alert uses the new limit.
 
+### S1. Stripe TEST-mode key, to test the audit booking (Stripe + n8n, ~10 min)
+**Why:** The new audit booking is built and tested in simulation (16 tests), but it must run once against Stripe test mode before going live:
+- the card is saved without charging;
+- your one-click YES charges £100 off-session;
+- 3-D Secure cards get a payment page;
+- day 6 removes the card.
+
+No real money moves in test mode.
+**Where:** https://dashboard.stripe.com/test/apikeys (make sure **Test mode** is switched on, top right).
+1. **Create restricted key** → name `Keystone n8n TEST`, with:
+   - **Write:** Customers, Checkout Sessions, PaymentIntents, SetupIntents, PaymentMethods, Webhook Endpoints;
+   - **Read:** Events.
+   Create, then copy the `rk_test_…` key.
+2. I open a secure form for it (for my Stripe test script). Paste it there, never in chat.
+3. n8n → https://keystoneconsultancy.app.n8n.cloud/home/credentials → **Add credential** → **Header Auth**:
+   - Name: `Keystone Stripe` (exactly);
+   - Header name: `Authorization`;
+   - Value: `Bearer ` + the `rk_test_…` key.
+   - Save.
+4. Tell me "Stripe test key in". I then:
+   - run `scripts/stripe-test.js`: real Stripe Checkout with test card 4242, an off-session £100, the no-double-charge check, and a 3-D Secure card (0 n8n executions);
+   - redeploy KS Audit Flow so its 6 Stripe steps connect;
+   - create a TEST-mode Stripe webhook to n8n;
+   - book once through the website page with a test card, approve with the YES link, and check the charge, Google Meet and emails (about 8 executions);
+   - delete the test data.
+
+### S2. Stripe account ready for live payments (Stripe, ~20 min, your details only)
+**Why:** Live charges need a fully activated Stripe account. One already exists: the live key worked on 15 Nov. You only need to finish anything Stripe still asks for.
+**Where:** https://dashboard.stripe.com/ (Test mode **off**) → the banner or **Settings → Business** shows anything outstanding.
+1. Complete any outstanding identity, business and **bank account for payouts** details. These are yours only; I never enter them.
+2. Settings → **Payments → Payment methods**: card is on (Apple Pay / Google Pay come with it).
+3. Settings → **Public details**: statement descriptor `KEYSTONE AUDIT` or similar, support email `bilal.khan@keystoneconsultancyuk.co.uk`. Not the gmail: clients see this.
+
+### S3. Switch the audit booking to LIVE (at GREEN LIGHT, ~5 min)
+1. Live dashboard → Developers → API keys → **Create restricted key**, same permissions as S1. Copy the `rk_live_…` key.
+2. n8n → credentials → **Keystone Stripe** → Value = `Bearer rk_live_…` → Save (replaces the test key).
+3. Stripe live → Developers → Webhooks → "Keystone audit flow (KS Audit Flow)" (`we_1Uc7iYJR8vcxCxOmQ9hh9x4B`) → **Enable**. Or I do it.
+4. Website: in `keystone-website-v3/book-audit.js` set `BOOK_PAUSED = false` (I do this in Step 5 of GREEN LIGHT).
+5. Links to send:
+   - £100 audit: Keystone Settings → `audit_payment_link` (the booking page);
+   - free audit for High-value leads: `audit_free_link`. Don't post it publicly.
+6. Already done on 5 Dec: the November "hold" Stripe link I made was **deactivated**, so it can't bypass the new flow. Your own older link `buy.stripe.com/eVqdRa…` charges £100 straight away and skips all of this. Archive it in Stripe → Payment links if nothing else uses it.
+
 ### Already done (5 Dec, no input needed)
 - Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.
 - Resend webhook `d5e3b9eb-276e-4f5c-a227-1116da12670b` → `https://keystoneconsultancy.app.n8n.cloud/webhook/ks-resend-events` for `email.received`, `email.bounced`, `email.complained`.

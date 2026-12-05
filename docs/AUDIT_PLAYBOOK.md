@@ -7,12 +7,12 @@ Prices always come from `docs/PRICING.md`. Never quote a price that is not on th
 
 | # | What happens | Who | Where |
 |---|---|---|---|
-| 1 | Client pays on the audit link. The card is **held**, not charged. | Client | Stripe link (Keystone Settings > `audit_payment_link`) |
-| 2 | Audit Intakes row appears with Status **Held**. You get an SMS or email. | System | Airtable > Audit Intakes |
-| 3 | You fill **Available slots**: one time per line, UK time, e.g. `Wed 18 Nov 10:00`. | You | Audit Intakes |
-| 4 | The client gets an email from bilal.khan@ saying the £100 is reserved, not charged, with the times as buttons. They pick one, or suggest another. It is logged in **Confirmed time** and you are alerted. | System + client | Email, then the pick page |
-| 5 | You tick **Confirm**. The £100 is taken, a Google Meet is created on Keystone's calendar, and the client gets the invite (.ics) plus the intake form. A reminder goes out about 24 hours before. | You, then system | Audit Intakes |
-| – | No confirmed time by **day 3** or **day 5**: a chase. The client is chased if they have not picked a time, you are chased if they have. On **day 6** the hold is cancelled and the client is told nothing was charged. | System | – |
+| 1 | Client books on the website page "Book your Finance Ops Audit" (Keystone Settings > `audit_payment_link`). They give name, business, email and phone; Stripe Checkout (setup mode) **saves the card, charges nothing**. High-value leads get `audit_free_link` instead: same page, no payment. | Client | Website + Stripe |
+| 2 | Audit Intakes row appears with Payment status **Card saved** (or **Free**). You get an email (SMS once Twilio is live) with their details and a link to the table. | System | Airtable > Audit Intakes |
+| 3 | You type your dates into **Available slots**: one per line, UK time, e.g. `Wed 18 Nov 10:00`. | You | Audit Intakes |
+| 4 | The client gets an email from The Keystone Team: thanks, your dates as buttons, and that the £100 is only taken once a date and time is confirmed. They pick one (or suggest another); it is logged in **Confirmed time**. | System + client | Email, then the pick page |
+| 5 | You get a **YES/NO** email. **YES** charges their saved card £100 off-session (never twice), creates the Google Meet, and emails the invite (.ics) and intake form. **Audit credit** records "£100 paid …: credited against the setup fee if they go ahead within 30 days". If their bank wants 3-D Secure, they get a Stripe page to pay, and the invite follows automatically. Free audits: YES just books it. A reminder goes out about 24 hours before. | You, then system | Email (YES link) |
+| – | No confirmed time by **day 3** or **day 5**: a chase. The client is chased if they have not picked a time, you are chased if they have. On **day 6** the saved card is removed and the client is told nothing was charged. | System | – |
 | 6 | The client fills the intake form: tools, team size, revenue band, top 3 manual tasks, admin hours a week, and a marketing consent tick. | Client | Intake form |
 | 7 | **Call 1** (60 minutes, discovery). Script below. | You | Google Meet |
 | 8 | Type your notes into **Call 1 notes** straight after the call. Opus writes the report from your notes plus the intake form, and the PDF goes into **Report PDF**. Status becomes **Report ready** and you are alerted. | You, then system | Audit Intakes |
@@ -23,7 +23,7 @@ Prices always come from `docs/PRICING.md`. Never quote a price that is not on th
 **Rules the system keeps for you:**
 - Clients only ever see Keystone addresses: bilal.khan@, accounts@ and operations@ keystoneconsultancyuk.co.uk. The gmail is never shown.
 - The Meet lives on Keystone's Google calendar, but the client is not added as a Google guest; they get Keystone's own invite.
-- Nothing is charged until you tick Confirm. Nothing is invoiced until you set Won.
+- Nothing is charged until you say YES to the client's time. Nothing is invoiced until you set Won.
 - Every step is written to the **Flow log** field on the row.
 
 ---

@@ -1,7 +1,11 @@
 'use strict';
-// KS Audit Flow: the £100 Finance Ops Audit from payment to Won/Lost (logic in lib/auditflow.js, script in docs/AUDIT_PLAYBOOK.md).
-//  POST /webhook/ks-stripe-events   Stripe (checkout.session.completed / payment_intent.canceled). Never trusted as sent:
-//                                   the session or payment is re-read from Stripe with Keystone's own key.
+// KS Audit Flow: the £100 Finance Ops Audit from booking to Won/Lost (logic in lib/auditflow.js, script in docs/AUDIT_PLAYBOOK.md).
+//  POST /webhook/ks-audit-book      website "Book your Finance Ops Audit" form -> Stripe customer -> Checkout in SETUP mode (card
+//                                   saved, nothing charged) -> returns the Checkout URL. Honeypot + validation.
+//  POST /webhook/ks-audit-free      the free-audit link (high-value leads): no Stripe, needs Keystone Settings free_audit_token.
+//  POST /webhook/ks-stripe-events   Stripe checkout.session.completed (setup: card saved; payment: 3-D Secure page paid).
+//                                   Never trusted as sent: the session is re-read from Stripe with Keystone's own key.
+//  POST /webhook/ks-agent-audit-approve  Bilal's one-click YES on the client's chosen time -> £100 off-session + Meet + invite.
 //  POST /webhook/ks-audit-step      Airtable automation "Keystone audit flow" (any audit field Bilal changes) {token, recordId}
 //  Schedule 09:05-19:05 every 2h     chases (day 3/5), release (day 6), reminders (24h before), reports
 //  GET/POST /webhook/ks-audit-pick  the client picks a call time (or suggests one)
@@ -13,6 +17,18 @@ const STRIPE_VERSION = [['Stripe-Version', '2025-03-31.basil']];
 
 const html = (name) => n.respond(name, 'html');
 const stripeHttp = (name, method) => Object.assign(n.http(name, 'stripe', { method, sendBody: false, headers: STRIPE_VERSION }), { onError: 'continueRegularOutput' });
+// Stripe POSTs: form-encoded body from $json.req.form, with an Idempotency-Key so a retried call never repeats a charge.
+function stripeForm(name) {
+  const node = Object.assign(n.http(name, 'stripe', { method: 'POST', headers: STRIPE_VERSION.concat([['Idempotency-Key', '={{ $json.req.idem }}']]) }), { onError: 'continueRegularOutput' });
+  delete node.parameters.specifyBody; delete node.parameters.jsonBody;
+  Object.assign(node.parameters, { contentType: 'raw', rawContentType: 'application/x-www-form-urlencoded', body: '={{ $json.req.form }}' });
+  return node;
+}
+// JSON reply readable by the website (GitHub Pages, another origin).
+function corsJson(name) {
+  return Object.assign(n.respond(name), { parameters: { respondWith: 'json', responseBody: '={{ JSON.stringify($json.response) }}',
+    options: { responseCode: '={{ $json.statusCode || 200 }}', responseHeaders: { entries: [{ name: 'Access-Control-Allow-Origin', value: '*' }, { name: 'Content-Type', value: 'application/json' }] } } } });
+}
 // Google Doc from HTML: multipart/related raw body (Drive converts it to a Doc), then export that Doc as PDF (binary).
 function driveUpload() {
   const node = Object.assign(n.http('Drive: create doc', 'gdrive', { method: 'POST' }), { onError: 'continueRegularOutput' });
@@ -35,8 +51,7 @@ let b = $json.body || {};
 if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
 const obj = ((b.data || {}).object) || {};
 // Re-read the object from Stripe: a forged webhook cannot invent a real paid session.
-if (b.type === 'checkout.session.completed' && /^cs_/.test(obj.id || '')) return [{ json: { type: b.type, req: KS.auditflow.stripeReq('GET', '/v1/checkout/sessions/' + obj.id + '?expand[]=payment_intent') } }];
-if (b.type === 'payment_intent.canceled' && /^pi_/.test(obj.id || '')) return [{ json: { type: b.type, req: KS.auditflow.stripeReq('GET', '/v1/payment_intents/' + obj.id) } }];
+if (b.type === 'checkout.session.completed' && /^cs_/.test(obj.id || '')) return [{ json: { type: b.type, req: KS.auditflow.stripeReq('GET', '/v1/checkout/sessions/' + obj.id + '?expand[]=setup_intent&expand[]=payment_intent') } }];
 return [];`, { libs: L }),
   stripeHttp('Stripe: read object', 'GET'),
   n.code('Stripe: plan reads', `
@@ -45,8 +60,10 @@ const type = $('Stripe: which object').first().json.type;
 const res = $json;
 if (!(res.statusCode < 300) || !res.body) throw new Error('Audit flow: could not read the Stripe object (' + res.statusCode + ')');
 const o = res.body;
-const email = String(((o.customer_details || {}).email) || '').toLowerCase();
-const f = type === 'checkout.session.completed' ? 'LOWER({Contact email}) = ' + Lg.formulaString(email || 'none') : '{Payment intent ID} = ' + Lg.formulaString(o.id);
+const md = o.metadata || {};
+const email = String(md.email || ((o.customer_details || {}).email) || '').toLowerCase();
+const rid = /^rec[A-Za-z0-9]{14}$/.test(md.keystone_record || '') ? md.keystone_record : '';
+const f = rid ? 'RECORD_ID() = ' + Lg.formulaString(rid) : 'LOWER({Contact email}) = ' + Lg.formulaString(email || 'none');
 return [['settings', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.settings, { maxRecords: 100 })], ['intakes', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, { formula: f, maxRecords: 10 })]]
   .map(([key, req]) => ({ json: { key, type, obj: o, req } }));`, { libs: L }),
   n.airtableHttp('Stripe: read Airtable', 'GET'),
@@ -62,14 +79,55 @@ if (type === 'checkout.session.completed') {
   if (r.ignore) return [{ json: { ignored: r.ignore, writes, notices } }];
   writes.push(R.write.airtable(r.recordId ? R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [{ id: r.recordId, fields: r.fields }]) : R.airtableCreate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [{ ...r.fields, 'Created': new Date().toISOString() }])));
   notices.push(r.notice);
-} else if (type === 'payment_intent.canceled') {
-  const rec = D.intakes[0];
-  if (rec && A.sel(rec.fields['Payment status']) === 'Held') {
-    writes.push(R.write.airtable(R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [{ id: rec.id, fields: { 'Payment status': 'Released', 'Status': 'Hold released', 'Hold released at': new Date().toISOString() } }])));
-    notices.push({ kind: 'failure', audience: 'bilal', clientName: rec.fields['Business name'], text: 'Stripe cancelled the £100 audit hold for ' + rec.fields['Business name'] + ' (' + (obj.cancellation_reason || 'expired') + '). Nothing was charged.' });
-  }
 }
 return [{ json: { writes, notices } }];`, { libs: L }),
+
+  // ================= website booking (paid: Stripe setup mode) =================
+  n.webhook('Booking form', 'ks-audit-book'),
+  n.code('Book: check', `
+const A = KS.auditflow;
+let b = $json.body || {}; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
+const v = A.validateBooking(b);
+if (v.isBot) return [{ json: { route: 1, statusCode: 200, response: { ok: true, url: A.SITE + '/audit-booked.html' } } }];
+if (v.errors.length) return [{ json: { route: 1, statusCode: 400, response: { ok: false, message: 'Please add ' + v.errors.join(', ') + '.' } } }];
+return [{ json: { route: 0, x: v.x, req: A.customerReq(v.x) } }];`, { libs: L }),
+  n.route('Book ok?', 2),
+  stripeForm('Stripe: create customer'),
+  n.code('Book: session request', `
+const b = $('Book: check').first().json;
+const id = ($json.body || {}).id;
+if (!id) throw new Error('Audit booking: Stripe could not create the customer (' + $json.statusCode + ')');
+return [{ json: { ...b, customer: id, req: KS.auditflow.setupSessionReq(id, b.x) } }];`, { libs: L }),
+  stripeForm('Stripe: create setup session'),
+  n.code('Book: reply', `
+const url = ($json.body || {}).url;
+if (!url) throw new Error('Audit booking: Stripe could not create the Checkout session (' + $json.statusCode + ')');
+return [{ json: { statusCode: 200, response: { ok: true, url } } }];`),
+  corsJson('Book: respond'),
+
+  // ================= website booking (free audit link) =================
+  n.webhook('Free booking form', 'ks-audit-free'),
+  n.code('Free: reads', `
+const { requests: R, log: Lg } = KS;
+let b = $json.body || {}; if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
+const email = String(b.email || '').trim().toLowerCase().slice(0, 150);
+return [['settings', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.settings, { maxRecords: 100 })], ['intakes', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, { formula: 'LOWER({Contact email}) = ' + Lg.formulaString(email || 'none'), maxRecords: 5 })]]
+  .map(([key, req]) => ({ json: { key, b, req } }));`, { libs: L }),
+  n.airtableHttp('Free: read Airtable', 'GET'),
+  n.code('Free: apply', `
+const { auditflow: A, opsmanager: O, requests: R } = KS;
+const plan = $('Free: reads').all();
+const D = {}; $input.all().forEach((it, i) => { D[plan[i].json.key] = ((it.json.body || {}).records) || []; });
+const S = O.settingsMap(D.settings);
+const r = A.freeBooking(plan[0].json.b, S, D.intakes);
+if (r.bot) return [{ json: { statusCode: 200, response: { ok: true, url: A.SITE + '/audit-booked.html?free=1' }, writes: [], notices: [] } }];
+if (r.error) return [{ json: { statusCode: 400, response: { ok: false, message: r.error }, writes: [], notices: [] } }];
+const w = R.write.airtable(r.recordId ? R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [{ id: r.recordId, fields: r.fields }]) : R.airtableCreate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [r.fields]));
+return [{ json: { statusCode: 200, response: { ok: true, url: A.SITE + '/audit-booked.html?free=1' }, writes: [w], notices: [r.notice] } }];`, { libs: L }),
+  corsJson('Free: respond'),
+
+  // ================= Bilal's one-click YES (Ops approval) =================
+  n.webhook('Approve audit time', 'ks-agent-audit-approve', { respond: 'onReceived' }),
 
   // ================= Airtable change / schedule =================
   n.webhook('Airtable change', 'ks-audit-step', { respond: 'onReceived' }),
@@ -80,48 +138,55 @@ const first = $input.first().json;
 let b = first.body || {};
 if (typeof b === 'string') { try { b = JSON.parse(b); } catch (e) { b = {}; } }
 const event = !!first.headers;
+const approve = !!(b.approvedByBilal || b.approve);
 const id = String(b.recordId || '').slice(0, 20);
 if (event && !/^rec[A-Za-z0-9]{14}$/.test(id)) return [];
+const LIVE = ['Card saved', 'Free', 'Payment needed', 'Paid', 'Captured', 'Free - booked'].map((x) => "{Payment status} = '" + x + "'").join(', ');
 const f = event ? 'RECORD_ID() = ' + Lg.formulaString(id)
-  : "AND(OR({Payment status} = 'Held', {Payment status} = 'Captured'), {Outcome done at} = BLANK())";
+  : 'AND(OR(' + LIVE + '), {Outcome done at} = BLANK())';
 return [['settings', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.settings, { maxRecords: 100 })], ['intakes', R.airtableList(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, { formula: f, maxRecords: 50 })]]
-  .map(([key, req]) => ({ json: { key, event, token: b.token || '', req } }));`, { libs: L }),
+  .map(([key, req]) => ({ json: { key, event, approve, token: b.token || '', req } }));`, { libs: L }),
   n.airtableHttp('Read Airtable', 'GET'),
   n.code('Decide', `
 const { auditflow: A, opsmanager: O } = KS;
 const plan = $('Load').all();
 const D = {}; $input.all().forEach((it, i) => { if (!(it.json.statusCode < 300)) throw new Error('Audit flow: Airtable read failed (' + it.json.statusCode + ')'); D[plan[i].json.key] = ((it.json.body || {}).records) || []; });
 const S = O.settingsMap(D.settings);
-const event = plan[0].json.event;
-if (event && (!S.audit_hook_token || plan[0].json.token !== S.audit_hook_token)) return [];
+const event = plan[0].json.event, approve = plan[0].json.approve;
+// Airtable automation uses audit_hook_token; Bilal's YES link (Ops Manager) carries agent_run_token.
+const want = approve ? S.agent_run_token : S.audit_hook_token;
+if (event && (!want || plan[0].json.token !== want)) return [];
 const ROUTES = { local: 0, stripe: 1, confirm1: 2, gcal: 3, report: 4, won: 5 };
 const now = Date.now();
 const out = [];
 for (const rec of D.intakes) {
-  const d = A.decide(rec, S, now, event ? 'event' : 'schedule');
+  const d = A.decide(rec, S, now, approve ? 'approve' : event ? 'event' : 'schedule');
   if (d) out.push({ json: { route: ROUTES[d.route], step: d.step, ctx: d.ctx, rec, S, req: d.ctx.req || null } });
 }
 return out;`, { libs: L }),
   n.route('Route', 6),
 
-  // stripe (release the hold)
-  stripeHttp('Stripe: call', 'POST'),
+  // stripe (day 6: remove the saved card)
+  stripeForm('Stripe: call'),
   n.code('After Stripe', `const b = $('Decide').item.json; return { json: { ...b, res: { statusCode: $json.statusCode, body: $json.body } } };`, { mode: 'runOnceForEachItem' }),
 
-  // confirm call 1: capture, then the Meet
-  n.code('Capture request', `const b = $json; return { json: { ...b, req: KS.auditflow.stripeReq('POST', '/v1/payment_intents/' + b.ctx.pi + '/capture') } };`, { libs: L, mode: 'runOnceForEachItem' }),
-  stripeHttp('Stripe: capture', 'POST'),
-  n.code('Captured?', `
-const b = $('Capture request').item.json;
+  // confirm call 1 (card saved): charge £100 off-session, then the Meet
+  stripeForm('Stripe: charge'),
+  n.code('Charged?', `
+const b = $('Decide').item.json;
 const res = { statusCode: $json.statusCode, body: $json.body };
-const already = /already been captured/.test(JSON.stringify(res.body || {}));
-if (!(res.statusCode < 300) && !already) return { json: { ...b, route: 1, step: 'confirm1_failed', res } };
-return { json: { ...b, route: 0, req: KS.auditflow.meetReq(b.rec, b.ctx.start, 1) } };`, { libs: L, mode: 'runOnceForEachItem' }),
-  n.route('Capture ok?', 2),
+const pi = res.body || {}, err = pi.error || {};
+if (res.statusCode < 300 && pi.status === 'succeeded') return { json: { ...b, route: 0, ctx: { ...b.ctx, paymentIntent: pi.id }, req: KS.auditflow.meetReq(b.rec, b.ctx.start, 1) } };
+// The bank wants 3-D Secure: the client pays on a Stripe page instead.
+if (err.code === 'authentication_required' || pi.status === 'requires_action' || (err.payment_intent && err.payment_intent.status === 'requires_action')) return { json: { ...b, route: 1, step: 'payment_needed', req: KS.auditflow.paymentPageReq(b.rec) } };
+return { json: { ...b, route: 2, step: 'confirm1_failed', res } };`, { libs: L, mode: 'runOnceForEachItem' }),
+  n.route('Charge ok?', 3),
   Object.assign(n.http('Google Meet: call 1', 'gcal', { method: 'POST' }), { onError: 'continueRegularOutput' }),
-  n.code('After Meet 1', `const b = $('Captured?').item.json; return { json: { ...b, res: { statusCode: $json.statusCode, body: $json.body } } };`, { mode: 'runOnceForEachItem' }),
+  n.code('After Meet 1', `const b = $('Charged?').item.json; return { json: { ...b, res: { statusCode: $json.statusCode, body: $json.body } } };`, { mode: 'runOnceForEachItem' }),
+  stripeForm('Stripe: payment page'),
+  n.code('After payment page', `const b = $('Charged?').item.json; return { json: { ...b, res: { statusCode: $json.statusCode, body: $json.body } } };`, { mode: 'runOnceForEachItem' }),
 
-  // confirm call 2: the Meet
+  // the Meet without a charge: free audits, already-paid audits, and call 2
   Object.assign(n.http('Google Meet: call 2', 'gcal', { method: 'POST' }), { onError: 'continueRegularOutput' }),
   n.code('After Meet 2', `const b = $('Decide').item.json; return { json: { ...b, res: { statusCode: $json.statusCode, body: $json.body } } };`, { mode: 'runOnceForEachItem' }),
 
@@ -264,7 +329,7 @@ if (t.tag === 'pick-post') {
   if (r.error) return reply(A.page('Sorry', '<p>' + r.error + '</p>'));
   return reply(A.page('Thank you', '<p>' + r.message + '</p>'), [R.write.airtable(R.airtableUpdate(AIRTABLE.baseId, AIRTABLE.tables.auditIntakes, [{ id: rec.id, fields: r.fields }]))], [r.notice]);
 }
-if (A.sel(rec.fields['Payment status']) !== 'Captured') return reply(A.page('Not yet', '<p>The intake form opens once your call is confirmed.</p>'));
+if (!A.BOOKED.includes(A.sel(rec.fields['Payment status']))) return reply(A.page('Not yet', '<p>The intake form opens once your call is confirmed.</p>'));
 if (t.tag === 'prep-get') return reply(A.prepPage(rec));
 if (A.has(rec, 'Intake form done at')) return reply(A.page('Thank you', '<p>We already have your answers. See you on the call.</p>'));
 const r = A.prepSubmit(rec, q);
@@ -286,12 +351,18 @@ const all = nodes.filter((x) => !dropped.has(x.name)).concat(tail.nodes);
 const edges = [
   ['Stripe event', 'Stripe: which object'], ['Stripe: which object', 'Stripe: read object'], ['Stripe: read object', 'Stripe: plan reads'], ['Stripe: plan reads', 'Stripe: read Airtable'],
   ['Stripe: read Airtable', 'Stripe: apply'], ['Stripe: apply', 'Fan out writes'], ['Stripe: apply', 'Notices'],
+  ['Booking form', 'Book: check'], ['Book: check', 'Book ok?'], ['Book ok?', 'Stripe: create customer', 0], ['Book ok?', 'Book: respond', 1],
+  ['Stripe: create customer', 'Book: session request'], ['Book: session request', 'Stripe: create setup session'], ['Stripe: create setup session', 'Book: reply'], ['Book: reply', 'Book: respond'],
+  ['Free booking form', 'Free: reads'], ['Free: reads', 'Free: read Airtable'], ['Free: read Airtable', 'Free: apply'], ['Free: apply', 'Free: respond'], ['Free: respond', 'Fan out writes'], ['Free: apply', 'Notices'],
+  ['Approve audit time', 'Load'],
 
   ['Airtable change', 'Load'], ['Every 2 hours, 09-19', 'Load'], ['Load', 'Read Airtable'], ['Read Airtable', 'Decide'], ['Decide', 'Route'],
   ['Route', 'Apply', 0],
   ['Route', 'Stripe: call', 1], ['Stripe: call', 'After Stripe'], ['After Stripe', 'Apply'],
-  ['Route', 'Capture request', 2], ['Capture request', 'Stripe: capture'], ['Stripe: capture', 'Captured?'], ['Captured?', 'Capture ok?'],
-  ['Capture ok?', 'Google Meet: call 1', 0], ['Capture ok?', 'Apply', 1], ['Google Meet: call 1', 'After Meet 1'], ['After Meet 1', 'Apply'],
+  ['Route', 'Stripe: charge', 2], ['Stripe: charge', 'Charged?'], ['Charged?', 'Charge ok?'],
+  ['Charge ok?', 'Google Meet: call 1', 0], ['Google Meet: call 1', 'After Meet 1'], ['After Meet 1', 'Apply'],
+  ['Charge ok?', 'Stripe: payment page', 1], ['Stripe: payment page', 'After payment page'], ['After payment page', 'Apply'],
+  ['Charge ok?', 'Apply', 2],
   ['Route', 'Google Meet: call 2', 3], ['Google Meet: call 2', 'After Meet 2'], ['After Meet 2', 'Apply'],
   ['Route', 'Report request', 4], ['Report request', 'Claude: report'], ['Claude: report', 'Log AI usage'], ['Log AI usage', 'Fan out writes'], ['Claude: report', 'Report: build'],
   ['Report: build', 'Report ok?'], ['Report ok?', 'PDF: doc request', 0], ['Report ok?', 'Apply', 1],

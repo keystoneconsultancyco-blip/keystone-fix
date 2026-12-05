@@ -1,12 +1,15 @@
 'use strict';
 // The £100 Finance Ops Audit, end to end (docs/AUDIT_PLAYBOOK.md). Pure logic used by the "KS Audit Flow" workflow.
 //
-//  1 Stripe hold (manual capture)            -> Audit Intakes row, Status "Held", Bilal alerted
-//  2 Bilal fills "Available slots"           -> client emailed from Bilal: reserved not charged, pick a time (+ recording note)
-//  3 client picks a time (link)              -> "Confirmed time" logged, Bilal alerted
-//  4 Bilal ticks "Confirm"                   -> £100 captured, Google Meet created, invite (.ics) emailed, intake form emailed
+//  1 Website "Book your Finance Ops Audit" -> Stripe Checkout in SETUP mode (card saved, nothing charged)
+//    -> Audit Intakes row, Payment status "Card saved", Bilal alerted. Free audits (high-value leads): a separate
+//    link (book-audit.html?k=<free_audit_token>) skips Stripe -> Payment status "Free". Same steps after that.
+//  2 Bilal fills "Available slots"           -> client emailed from The Keystone Team: card saved, not charged, pick a time
+//  3 client picks a time (link)              -> "Confirmed time" logged, Bilal gets a one-click YES (approval)
+//  4 Bilal says YES (or ticks "Confirm")    -> £100 charged off-session (idempotent), Google Meet, invite (.ics) + intake
+//    form emailed, "Audit credit" recorded. If the bank wants 3-D Secure, the client gets a Stripe payment page instead.
 //    day 3 / day 5 without a confirmed call  -> chase (client if they have not picked, Bilal if he has not confirmed)
-//    day 6                                   -> hold cancelled, client told nothing was charged
+//    day 6                                   -> saved card removed from Stripe, client told nothing was charged
 //  5 24h before Call 1                       -> reminder
 //  6 Bilal types "Call 1 notes"            -> Opus report (notes + intake form) -> PDF -> Status "Report ready", Bilal alerted
 //  7 Bilal ticks "Approve report" + fills "Call 2 slots" (3-7 days after Call 1) -> client picks -> "Confirm call 2"
@@ -26,13 +29,17 @@ const TZ = 'Europe/London';
 const DAY = 864e5;
 const CALL1_MIN = 60;
 const CALL2_MIN = 45;
-const ACTIVE_STATUSES = ['Held', 'Slots sent', 'Time chosen', 'Call 1 booked', 'Report ready', 'Call 2 offered', 'Call 2 time chosen', 'Call 2 booked'];
+const BOOKING = ['Card saved', 'Free', 'Payment needed'];
+const BOOKED = ['Paid', 'Captured', 'Free - booked'];
+const AUDIT_FEE_PENCE = 10000;
+const ACTIVE_STATUSES = ['Card saved', 'Free', 'Slots sent', 'Time chosen', 'Call 1 booked', 'Report ready', 'Call 2 offered', 'Call 2 time chosen', 'Call 2 booked'];
 
 const sel = (v) => (v && v.name) || v || '';
 const fv = (rec, k) => ((rec && rec.fields) || {})[k];
 const has = (rec, k) => { const v = fv(rec, k); return v !== undefined && v !== null && v !== '' && v !== false && !(Array.isArray(v) && !v.length); };
 const contact = (S) => S.client_contact_email || 'bilal.khan@keystoneconsultancyuk.co.uk';
 const firstName = (rec) => String(fv(rec, 'Contact name') || '').trim().split(/\s+/)[0] || 'there';
+const isFree = (rec) => /^Free/.test(sel(fv(rec, 'Payment status')));
 const randomToken = (n = 24) => { const c = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++) s += c[Math.floor(Math.random() * c.length)]; return s; };
 
 // ---------- time slots ----------
@@ -100,9 +107,9 @@ const prepUrl = (rec) => `${BASE}/ks-audit-prep?r=${encodeURIComponent(rec.id)}&
 function slotsEmail(rec, slots, call, S) {
   const n = firstName(rec), biz = fv(rec, 'Business name') || 'your business';
   const intro = call === 1
-    ? [`Hi ${n},`, `Thank you for booking your Finance Ops Audit for ${biz}.`, 'Your £100 is reserved, not charged. We only take it once your call time is confirmed, and if we cannot find a time it is released in full.', 'Please pick a time for our first call (about 60 minutes, on Google Meet):']
+    ? [`Hi ${n},`, `Thank you for booking your Finance Ops Audit for ${biz}.`, isFree(rec) ? 'Your audit is free: there is nothing to pay.' : 'Your card is saved but not charged. We only take the £100 once a date and time are confirmed, and if we cannot find a time nothing is taken.', 'Please pick a time for our first call (about 60 minutes, on Google Meet):']
     : [`Hi ${n},`, `Your audit report for ${biz} is ready. Let's go through it together on a second call (about 45 minutes, on Google Meet).`, 'Please pick a time:'];
-  const text = intro.join('\n\n') + '\n\n' + slots.map((s, i) => `- ${s.label}: ${pickUrl(rec, call, i)}`).join('\n') + `\n\nNone of these work? ${otherUrl(rec, call)}\n\nBilal Khan\nKeystone\n${contact(S)}`;
+  const text = intro.join('\n\n') + '\n\n' + slots.map((s, i) => `- ${s.label}: ${pickUrl(rec, call, i)}`).join('\n') + `\n\nNone of these work? ${otherUrl(rec, call)}\n\nThe Keystone Team\n${contact(S)}`;
   const html = wrap(intro.map(para).join('') + `<p>${slots.map((s, i) => button(pickUrl(rec, call, i), s.label)).join('')}</p>`
     + `<p style="margin:0 0 14px"><a href="${e(otherUrl(rec, call))}">None of these work? Suggest another time</a></p>`);
   return { subject: call === 1 ? `Your Finance Ops Audit: pick a time, ${n}` : `Your audit report is ready: pick a time for call 2`, html, text };
@@ -111,8 +118,8 @@ function slotsEmail(rec, slots, call, S) {
 function chaseEmail(rec, slots, which) {
   const n = firstName(rec);
   const lines = which === 2
-    ? [`Hi ${n},`, 'A last reminder about your Finance Ops Audit. Your £100 is still only reserved, not charged.', 'If none of the times suit, tell us a better one. If we do not hear back, the hold is released tomorrow and nothing is taken.']
-    : [`Hi ${n},`, 'Just checking you saw the times for your Finance Ops Audit call. Your £100 is reserved, not charged, until a time is confirmed.'];
+    ? [`Hi ${n},`, isFree(rec) ? 'A last reminder about your free Finance Ops Audit.' : 'A last reminder about your Finance Ops Audit. Your card is still only saved, not charged.', isFree(rec) ? 'If none of the times suit, tell us a better one. If we do not hear back, we will close the booking tomorrow.' : 'If none of the times suit, tell us a better one. If we do not hear back, your card details are removed tomorrow and nothing is taken.']
+    : [`Hi ${n},`, isFree(rec) ? 'Just checking you saw the times for your free Finance Ops Audit call.' : 'Just checking you saw the times for your Finance Ops Audit call. Your card is saved, not charged, until a date and time are confirmed.'];
   const text = lines.join('\n\n') + '\n\n' + slots.map((s, i) => `- ${s.label}: ${pickUrl(rec, 1, i)}`).join('\n') + `\n\nNone of these work? ${otherUrl(rec, 1)}`;
   const html = wrap(lines.map(para).join('') + (slots.length ? `<p>${slots.map((s, i) => button(pickUrl(rec, 1, i), s.label)).join('')}</p>` : '')
     + `<p><a href="${e(otherUrl(rec, 1))}">Suggest another time</a></p>`);
@@ -120,8 +127,16 @@ function chaseEmail(rec, slots, which) {
 }
 
 function releaseEmail(rec, S) {
-  const lines = [`Hi ${firstName(rec)},`, 'As we could not agree a time for your Finance Ops Audit, I have cancelled the £100 hold on your card. Nothing was charged. Depending on your bank, the hold disappears from your statement within a few days.', `If you would still like the audit later, just reply to this email.`];
-  return { subject: 'Your Finance Ops Audit hold has been released (nothing charged)', html: wrap(lines.map(para).join('')), text: lines.join('\n\n') + `\n\nBilal Khan\nKeystone\n${contact(S)}` };
+  const lines = isFree(rec)
+    ? [`Hi ${firstName(rec)},`, 'As we could not agree a time for your free Finance Ops Audit, we have closed the booking for now.', 'If you would still like the audit later, just reply to this email.']
+    : [`Hi ${firstName(rec)},`, 'As we could not agree a time for your Finance Ops Audit, we have removed your card details. Nothing was charged.', 'If you would still like the audit later, just reply to this email.'];
+  return { subject: isFree(rec) ? 'Your Finance Ops Audit booking' : 'Your Finance Ops Audit: card removed, nothing charged', html: wrap(lines.map(para).join('')), text: lines.join('\n\n') + `\n\nThe Keystone Team\n${contact(S)}` };
+}
+
+// 3-D Secure fallback: the bank wanted the client present, so they pay on a Stripe page instead.
+function paymentPageEmail(rec, url, start) {
+  const lines = [`Hi ${firstName(rec)},`, `Your Finance Ops Audit call on ${fmtWhen(start)} (UK time) is approved. Your bank asked for the £100 to be confirmed by you, so please pay it on this secure Stripe page. As soon as it goes through, your calendar invite follows.`];
+  return { subject: 'Please confirm your £100 Finance Ops Audit payment', html: wrap(lines.map(para).join('') + `<p>${button(url, 'Pay £100 securely')}</p>`), text: lines.join('\n\n') + '\n\n' + url };
 }
 
 function icsFor({ uid, start, minutes, title, link, attendee, organizer }) {
@@ -140,7 +155,7 @@ function inviteEmail(rec, { call, start, link, eventId }, S) {
   const n = firstName(rec), when = fmtWhen(start), minutes = call === 1 ? CALL1_MIN : CALL2_MIN;
   const title = call === 1 ? 'Keystone Finance Ops Audit: call 1 (discovery)' : 'Keystone Finance Ops Audit: call 2 (your report)';
   const lines = call === 1
-    ? [`Hi ${n},`, `You're booked: ${when} (UK time), about 60 minutes on Google Meet. The calendar invite is attached.`, 'Your £100 audit fee has now been taken. It is credited against setup if you go ahead within 30 days.', 'To make the call count, please fill in the short intake form before we speak (5 minutes):']
+    ? [`Hi ${n},`, `You're booked: ${when} (UK time), about 60 minutes on Google Meet. The calendar invite is attached.`, isFree(rec) ? 'Your audit is free.' : 'Your £100 audit fee has now been taken. It is credited against your setup fee if you go ahead within 30 days.', 'To make the call count, please fill in the short intake form before we speak (5 minutes):']
     : [`Hi ${n},`, `You're booked: ${when} (UK time), about 45 minutes on Google Meet. The calendar invite is attached.`, 'I will email your audit report the day before, so you have time to read it.'];
   const ics = icsFor({ uid: `${eventId || randomToken(12)}@keystone`, start, minutes, title, link, attendee: { email: fv(rec, 'Contact email'), name: fv(rec, 'Contact name') }, organizer: contact(S) });
   const text = lines.join('\n\n') + (call === 1 ? `\n\n${prepUrl(rec)}` : '') + `\n\nJoin: ${link}`;
@@ -240,31 +255,42 @@ function agreementHtml(rec, q, md) {
 function decide(rec, S = {}, now = Date.now(), trigger = 'schedule') {
   const pay = sel(fv(rec, 'Payment status'));
   const st = sel(fv(rec, 'Status'));
-  const age = has(rec, 'Hold placed at') ? (now - Date.parse(fv(rec, 'Hold placed at'))) / DAY : 0;
+  const age = has(rec, 'Booking started at') ? (now - Date.parse(fv(rec, 'Booking started at'))) / DAY : 0;
   const ctx = { id: rec.id };
   const local = (step, extra) => ({ route: 'local', step, ctx: { ...ctx, ...extra } });
 
-  if (pay === 'Held') {
-    // Bilal ticked Confirm: capture + Meet + invite.
-    if (fv(rec, 'Confirm') === true) {
+  const approve = trigger === 'approve';
+  if (BOOKING.includes(pay)) {
+    // Bilal approved the client's time (one-click YES, or ticked Confirm): charge (unless free) + Meet + invite.
+    if (approve || fv(rec, 'Confirm') === true) {
       const iso = fv(rec, 'Confirmed time at') || parseSlot(fv(rec, 'Confirmed time'), now);
-      if (!iso) return trigger === 'event' ? local('note', { text: `Confirm ticked for ${fv(rec, 'Business name')}, but there is no confirmed time I can read yet ("${fv(rec, 'Confirmed time') || 'blank'}"). Put the time in "Confirmed time at", then tick Confirm again.` }) : null;
-      return { route: 'confirm1', step: 'confirm1', ctx: { ...ctx, start: iso, pi: fv(rec, 'Payment intent ID') } };
+      if (!iso) return trigger !== 'schedule' ? local('note', { text: `Approval for ${fv(rec, 'Business name')}: there is no confirmed time I can read yet ("${fv(rec, 'Confirmed time') || 'blank'}"). Put the time in "Confirmed time at", then tick Confirm.` }) : null;
+      if (pay === 'Payment needed') return null; // waiting for the client to pay on the Stripe page
+      if (pay === 'Free') return { route: 'gcal', step: 'confirm1', ctx: { ...ctx, start: iso, free: true, req: meetReq(rec, iso, 1) } };
+      return { route: 'confirm1', step: 'confirm1', ctx: { ...ctx, start: iso, req: chargeReq(rec) } };
     }
-    if (age >= 6) return { route: 'stripe', step: 'release', ctx: { ...ctx, pi: fv(rec, 'Payment intent ID'), req: stripeReq('POST', `/v1/payment_intents/${fv(rec, 'Payment intent ID')}/cancel`) } };
+    if (age >= 6) {
+      if (pay === 'Card saved' && has(rec, 'Payment method ID')) return { route: 'stripe', step: 'release', ctx: { ...ctx, req: stripeReq('POST', `/v1/payment_methods/${fv(rec, 'Payment method ID')}/detach`) } };
+      return local('release');
+    }
     if (has(rec, 'Available slots') && !has(rec, 'Slots emailed at')) {
       const p = parseSlots(fv(rec, 'Available slots'), now);
-      if (p.errors.length || !p.slots.length) return trigger === 'event' ? local('note', { text: `Slots for ${fv(rec, 'Business name')} not sent: ${p.errors.join('; ')}. Write one time per line, e.g. "Tue 18 Nov 10:00".` }) : null;
+      if (p.errors.length || !p.slots.length) return trigger !== 'schedule' ? local('note', { text: `Slots for ${fv(rec, 'Business name')} not sent: ${p.errors.join('; ')}. Write one time per line, e.g. "Wed 18 Nov 10:00".` }) : null;
       return local('slots1', { slots: p.slots });
     }
-    if (trigger === 'schedule') {
+    if (trigger === 'schedule' && pay !== 'Payment needed') {
       const slots = parseSlots(fv(rec, 'Available slots'), now).slots;
       if (age >= 5 && !has(rec, 'Chase 2 sent at')) return local('chase', { which: 2, slots });
       if (age >= 3 && !has(rec, 'Chase 1 sent at')) return local('chase', { which: 1, slots });
     }
     return null;
   }
-  if (pay !== 'Captured' || ['Won', 'Lost'].includes(st) && has(rec, 'Outcome done at')) return null;
+  // Paid on the 3-D Secure page (Stripe webhook set Paid) but the Meet isn't booked yet.
+  if (BOOKED.includes(pay) && fv(rec, 'Confirm') === true && !has(rec, 'Call 1 event ID')) {
+    const iso = fv(rec, 'Confirmed time at') || parseSlot(fv(rec, 'Confirmed time'), now);
+    if (iso) return { route: 'gcal', step: 'confirm1', ctx: { ...ctx, start: iso, alreadyPaid: true, req: meetReq(rec, iso, 1) } };
+  }
+  if (!BOOKED.includes(pay) || ['Won', 'Lost'].includes(st) && has(rec, 'Outcome done at')) return null;
 
   const outcome = sel(fv(rec, 'Outcome'));
   if (outcome && !has(rec, 'Outcome done at')) {
@@ -297,7 +323,42 @@ function decide(rec, S = {}, now = Date.now(), trigger = 'schedule') {
 }
 
 // ---------- outside calls ----------
-function stripeReq(method, path) { return { method, url: 'https://api.stripe.com' + path }; }
+function stripeReq(method, path, form, idem) { return { method, url: 'https://api.stripe.com' + path, ...(form ? { form: formEncode(form) } : { form: '' }), idem: idem || ('ks-' + randomToken(20)) }; }
+// Stripe wants application/x-www-form-urlencoded with bracket notation for nested fields.
+function formEncode(o, prefix = '') {
+  return Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').flatMap(([k, v]) => {
+    const key = prefix ? `${prefix}[${k}]` : k;
+    if (Array.isArray(v)) return v.map((x, i) => (typeof x === 'object' ? formEncode(x, `${key}[${i}]`) : `${encodeURIComponent(`${key}[${i}]`)}=${encodeURIComponent(x)}`));
+    return typeof v === 'object' ? [formEncode(v, key)] : [`${encodeURIComponent(key)}=${encodeURIComponent(v)}`];
+  }).filter(Boolean).join('&');
+}
+const SITE = 'https://keystoneconsultancyco-blip.github.io/keystone-website-v3';
+// Off-session £100: one idempotency key per audit, so a double approval can never charge twice.
+function chargeReq(rec) {
+  return stripeReq('POST', '/v1/payment_intents', { amount: AUDIT_FEE_PENCE, currency: 'gbp', customer: fv(rec, 'Stripe customer ID'), payment_method: fv(rec, 'Payment method ID'),
+    off_session: 'true', confirm: 'true', description: `Finance Ops Audit: ${fv(rec, 'Business name') || ''}`.slice(0, 200), metadata: { keystone: 'audit', keystone_record: rec.id } }, `audit-charge-${rec.id}`);
+}
+function paymentPageReq(rec) {
+  return stripeReq('POST', '/v1/checkout/sessions', { mode: 'payment', customer: fv(rec, 'Stripe customer ID'), payment_method_types: ['card'],
+    line_items: [{ quantity: 1, price_data: { currency: 'gbp', unit_amount: AUDIT_FEE_PENCE, product_data: { name: 'Finance Ops Audit (credited against setup if you go ahead within 30 days)' } } }],
+    metadata: { keystone: 'audit', keystone_record: rec.id }, success_url: `${SITE}/audit-booked.html?paid=1`, cancel_url: `${SITE}/audit-booked.html?paid=0` }, `audit-page-${rec.id}`);
+}
+// Website form -> Stripe customer -> Checkout in SETUP mode (saves the card, charges nothing).
+function validateBooking(b) {
+  const x = { name: String(b.name || '').trim().slice(0, 100), business: String(b.business || '').trim().slice(0, 150), email: String(b.email || '').trim().toLowerCase().slice(0, 150),
+    phone: String(b.phone || '').replace(/[^\d+ ()-]/g, '').trim().slice(0, 30), k: String(b.k || '').slice(0, 80) };
+  const errors = [];
+  if (!x.name) errors.push('your name'); if (!x.business) errors.push('your business name');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(x.email)) errors.push('a valid email'); if (x.phone.replace(/\D/g, '').length < 10) errors.push('a phone number');
+  return { x, errors, isBot: !!String(b.website || '').trim() };
+}
+function customerReq(x) { return stripeReq('POST', '/v1/customers', { name: x.name, email: x.email, phone: x.phone, description: x.business, metadata: { keystone: 'audit', business: x.business } }); }
+function setupSessionReq(customerId, x) {
+  return stripeReq('POST', '/v1/checkout/sessions', { mode: 'setup', customer: customerId, currency: 'gbp', payment_method_types: ['card'],
+    metadata: { keystone: 'audit', name: x.name, business: x.business, email: x.email, phone: x.phone },
+    custom_text: { submit: { message: 'Your card is saved, not charged. We only take the £100 once your call date and time are confirmed.' } },
+    success_url: `${SITE}/audit-booked.html`, cancel_url: `${SITE}/book-audit.html` });
+}
 function meetReq(rec, start, call) {
   const minutes = call === 1 ? CALL1_MIN : CALL2_MIN;
   return R.gcal('primary', 'POST', 'events?conferenceDataVersion=1&sendUpdates=none', {
@@ -315,47 +376,59 @@ function apply(step, rec, ctx, S = {}, res = {}) {
   const biz = fv(rec, 'Business name') || 'a client';
   const to = [fv(rec, 'Contact email')].filter(Boolean);
   const fields = {}; const emails = []; const notices = []; const extra = []; let log = '';
-  const mail = (m, sender = 'personal') => { if (to.length) emails.push(R.email({ sender, from: R.EMAIL_FROM, to, subject: m.subject, html: m.html, text: m.text, ...(m.attachments ? {} : {}) })); if (m.attachments) emails[emails.length - 1].body.attachments = m.attachments; };
+  const mail = (m, sender = 'personal') => { if (!to.length) return; const em = R.email({ sender, from: R.EMAIL_FROM, to, subject: m.subject, html: m.html, text: m.text, ...(sender === 'team' ? { replyTo: contact(S) } : {}) }); if (sender === 'team') em.keepReplyTo = true; if (m.attachments) em.body.attachments = m.attachments; emails.push(em); };
+  const credit = () => { const d = new Date(); const by = new Date(Date.now() + 30 * DAY); const f = (x) => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ }); return `£100 paid ${f(d)}: credited against the setup fee if they go ahead within 30 days (by ${f(by)})`; };
   const tell = (text, kind = 'info') => notices.push({ kind, audience: 'bilal', clientName: biz, text });
   const now = new Date().toISOString();
 
   switch (step) {
     case 'note': tell(ctx.text, 'failure'); log = 'Note: ' + ctx.text.slice(0, 200); break;
-    case 'slots1': mail(slotsEmail(rec, ctx.slots, 1, S)); Object.assign(fields, { 'Slots emailed at': now, 'Status': 'Slots sent' }); log = 'Call 1 times emailed: ' + ctx.slots.map((s) => s.label).join(' | '); break;
+    case 'slots1': mail(slotsEmail(rec, ctx.slots, 1, S), 'team'); Object.assign(fields, { 'Slots emailed at': now, 'Status': 'Slots sent' }); log = 'Call 1 times emailed: ' + ctx.slots.map((s) => s.label).join(' | '); break;
     case 'slots2': mail(slotsEmail(rec, ctx.slots, 2, S)); Object.assign(fields, { 'Call 2 slots emailed at': now, 'Status': 'Call 2 offered' }); log = 'Call 2 times emailed: ' + ctx.slots.map((s) => s.label).join(' | '); break;
     case 'chase': {
       const field = ctx.which === 2 ? 'Chase 2 sent at' : 'Chase 1 sent at';
       fields[field] = now;
-      if (!has(rec, 'Slots emailed at')) { tell(`Day ${ctx.which === 2 ? 5 : 3} for ${biz}'s £100 hold and no call times have been sent yet. Fill "Available slots" in Audit Intakes. The hold is released on day 6.`, 'failure'); log = `Chase ${ctx.which}: reminded Bilal to send times`; }
-      else if (has(rec, 'Confirmed time')) { tell(`${biz} picked "${fv(rec, 'Confirmed time')}" but it is not confirmed yet (day ${ctx.which === 2 ? 5 : 3}). Tick Confirm in Audit Intakes, or the hold is released on day 6.`, 'failure'); log = `Chase ${ctx.which}: reminded Bilal to confirm`; }
-      else { mail(chaseEmail(rec, ctx.slots, ctx.which)); log = `Chase ${ctx.which} emailed to the client`; }
+      if (!has(rec, 'Slots emailed at')) { tell(`Day ${ctx.which === 2 ? 5 : 3} for ${biz}'s £100 hold and no call times have been sent yet. Fill "Available slots" in Audit Intakes. The booking closes on day 6.`, 'failure'); log = `Chase ${ctx.which}: reminded Bilal to send times`; }
+      else if (has(rec, 'Confirmed time')) { tell(`${biz} picked "${fv(rec, 'Confirmed time')}" but it is not confirmed yet (day ${ctx.which === 2 ? 5 : 3}). Say YES to the approval email (or tick Confirm), or the booking closes on day 6.`, 'failure'); log = `Chase ${ctx.which}: reminded Bilal to confirm`; }
+      else { mail(chaseEmail(rec, ctx.slots, ctx.which), 'team'); log = `Chase ${ctx.which} emailed to the client`; }
       break;
     }
     case 'release': {
-      const ok = res.statusCode < 300 || /already been canceled|status of canceled/.test(JSON.stringify(res.body || {}));
-      if (!ok) { tell(`Could not release the £100 hold for ${biz} (Stripe ${res.statusCode}: ${((res.body || {}).error || {}).message || ''}). Check Stripe > Payments.`, 'failure'); log = 'Release failed'; break; }
-      mail(releaseEmail(rec, S)); Object.assign(fields, { 'Payment status': 'Released', 'Status': 'Hold released', 'Hold released at': now });
-      tell(`Day 6: released the £100 hold for ${biz} (no time was confirmed). They were told nothing was charged.`); log = 'Hold released (day 6)'; break;
+      const viaStripe = !!ctx.req;
+      const ok = !viaStripe || res.statusCode < 300 || /not attached|No such PaymentMethod/i.test(JSON.stringify(res.body || {}));
+      if (!ok) { tell(`Could not remove the saved card for ${biz} (Stripe ${res.statusCode}: ${((res.body || {}).error || {}).message || ''}). Check Stripe > Customers.`, 'failure'); log = 'Card removal failed'; break; }
+      mail(releaseEmail(rec, S), 'team'); Object.assign(fields, { 'Payment status': isFree(rec) ? 'Closed' : 'Card removed', 'Status': 'Booking closed', 'Hold released at': now });
+      tell(`Day 6: closed ${biz}'s audit booking (no time was confirmed).${isFree(rec) ? '' : ' Their saved card was removed; nothing was charged.'}`); log = 'Booking closed (day 6)'; break;
     }
     case 'confirm1_failed': {
       const msg = ((res.body || {}).error || {}).message || ('Stripe ' + res.statusCode);
-      Object.assign(fields, { 'Payment status': 'Capture failed', 'Confirm': false });
-      tell(`Could not take the £100 for ${biz}: ${msg}. Nothing was booked. Check Stripe; the hold may have expired.`, 'failure'); log = 'Capture failed: ' + msg; break;
+      Object.assign(fields, { 'Payment status': 'Payment failed', 'Confirm': false });
+      tell(`Could not take the £100 for ${biz}: ${msg}. Nothing was booked. Ask them for another card (or send the Stripe payment page from Stripe > Customers).`, 'failure'); log = 'Charge failed: ' + msg; break;
+    }
+    case 'payment_needed': {
+      const url = (res.body || {}).url;
+      if (!url) { tell(`${biz}'s bank wants the £100 confirmed by them, but I could not create the Stripe payment page (${res.statusCode}). Nothing was booked.`, 'failure'); log = 'Payment page failed'; break; }
+      mail(paymentPageEmail(rec, url, ctx.start), 'team');
+      Object.assign(fields, { 'Payment status': 'Payment needed', 'Confirm': true });
+      tell(`${biz}: the bank wanted 3-D Secure, so they were emailed a Stripe page to pay the £100. The Meet invite goes out automatically once they pay.`); log = '3-D Secure: payment page emailed'; break;
     }
     case 'confirm1':
     case 'confirm2': {
       const call = step === 'confirm1' ? 1 : 2;
       const ev = res.body || {};
       const link = ev.hangoutLink || ((((ev.conferenceData || {}).entryPoints) || []).find((x) => x.entryPointType === 'video') || {}).uri;
-      if (call === 1) Object.assign(fields, { 'Payment status': 'Captured' });
+      if (call === 1) {
+        if (ctx.free) Object.assign(fields, { 'Payment status': 'Free - booked', 'Confirm': true, 'Audit credit': 'Free audit (no fee, nothing to credit)' });
+        else if (!ctx.alreadyPaid) Object.assign(fields, { 'Payment status': 'Paid', 'Confirm': true, 'Audit credit': credit(), ...(ctx.paymentIntent ? { 'Payment intent ID': ctx.paymentIntent } : {}) });
+      }
       if (!(res.statusCode < 300) || !link) {
         tell(`${call === 1 ? '£100 taken for ' + biz + ', but the' : 'The'} Google Meet for call ${call} could not be created (${res.statusCode}). Create it by hand and send the link from bilal.khan@.`, 'failure');
         log = `Call ${call}: Meet not created (${res.statusCode})`; break;
       }
-      mail(inviteEmail(rec, { call, start: ctx.start, link, eventId: ev.id }, S));
+      mail(inviteEmail(rec, { call, start: ctx.start, link, eventId: ev.id }, S), call === 1 ? 'team' : 'personal');
       if (call === 1) Object.assign(fields, { 'Status': 'Call 1 booked', 'Call 1 at': ctx.start, 'Call 1 Meet link': link, 'Call 1 event ID': ev.id, 'Intake form sent at': now });
       else Object.assign(fields, { 'Status': 'Call 2 booked', 'Call 2 at': ctx.start, 'Call 2 Meet link': link, 'Call 2 event ID': ev.id });
-      tell(`Call ${call} booked for ${biz}: ${fmtWhen(ctx.start)}.${call === 1 ? ' £100 taken; invite and intake form emailed.' : ' Invite emailed; the report goes out 24h before.'} Meet: ${link}`);
+      tell(`Call ${call} booked for ${biz}: ${fmtWhen(ctx.start)}.${call === 1 ? (ctx.free ? ' Free audit;' : ' £100 taken (credited against setup if they go ahead within 30 days);') + ' invite and intake form emailed.' : ' Invite emailed; the report goes out 24h before.'} Meet: ${link}`);
       log = `Call ${call} booked ${fmtWhen(ctx.start)}`; break;
     }
     case 'remind': {
@@ -415,29 +488,51 @@ const AIRTABLE_BASE = () => (_AT || (typeof AIRTABLE !== 'undefined' ? AIRTABLE 
 const PROSPECTS = () => ((_AT || (typeof AIRTABLE !== 'undefined' ? AIRTABLE : {})).tables || {}).prospects;
 const AUDIT_TABLE = () => ((_AT || (typeof AIRTABLE !== 'undefined' ? AIRTABLE : {})).tables || {}).auditIntakes;
 
-// ---------- Stripe: a paid (held) checkout -> Audit Intakes ----------
-// session: Checkout Session object; existing: Audit Intakes rows with the same email.
+// ---------- Stripe: a completed Checkout -> Audit Intakes ----------
+// session: Checkout Session (expanded setup_intent / payment_intent); existing: Audit Intakes rows with the same email
+// (setup) or the row named in metadata.keystone_record (3-D Secure payment page).
+const AIRTABLE_LINK = 'https://airtable.com/app8WDGaKEamwXTqh/tbl1p0MQLs1MA0DnY';
 function fromCheckout(session, S, existing = []) {
   if (!session || session.object !== 'checkout.session') return { ignore: 'not a checkout session' };
-  if (S.audit_payment_link_id && session.payment_link !== S.audit_payment_link_id) return { ignore: 'another payment link' };
-  const ci = session.collected_information || {};
-  const cd = session.customer_details || {};
-  const email = String(cd.email || '').toLowerCase();
-  const name = ci.individual_name || cd.name || '';
-  const business = ci.business_name || cd.business_name || name;
-  const piObj = session.payment_intent && typeof session.payment_intent === 'object' ? session.payment_intent : null;
-  const pi = piObj ? piObj.id : session.payment_intent;
-  if (!pi) return { ignore: 'no payment intent' };
-  if (piObj && piObj.status !== 'requires_capture') return { ignore: 'payment intent is ' + piObj.status + ', not a hold' };
+  const md = session.metadata || {};
+  if (md.keystone !== 'audit') return { ignore: 'not a Keystone audit checkout' };
   if (session.status !== 'complete') return { ignore: 'session not complete' };
   const now = new Date().toISOString();
-  const fields = { 'Payment status': 'Held', 'Status': 'Held', 'Payment intent ID': pi, 'Checkout session ID': session.id, 'Hold placed at': now, 'Client token': randomToken(24),
-    'Contact email': email, 'Contact name': name, 'Business name': business };
-  const open = existing.find((r) => !has(r, 'Payment intent ID'));
-  const dup = existing.find((r) => fv(r, 'Payment intent ID') === pi);
-  if (dup) return { ignore: 'already recorded' };
+  if (session.mode === 'payment') {
+    const pi = session.payment_intent && typeof session.payment_intent === 'object' ? session.payment_intent : { id: session.payment_intent };
+    if (session.payment_status !== 'paid') return { ignore: 'not paid' };
+    const rec = existing.find((r) => r.id === md.keystone_record);
+    if (!rec) return { ignore: 'no matching audit' };
+    if (BOOKED.includes(sel(fv(rec, 'Payment status')))) return { ignore: 'already paid' };
+    const d = new Date(); const by = new Date(Date.now() + 30 * DAY); const f = (x) => x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ });
+    return { recordId: rec.id, fields: { 'Payment status': 'Paid', 'Payment intent ID': pi.id || '', 'Confirm': true, 'Audit credit': `£100 paid ${f(d)}: credited against the setup fee if they go ahead within 30 days (by ${f(by)})` },
+      notice: { kind: 'info', audience: 'bilal', clientName: fv(rec, 'Business name'), text: `${fv(rec, 'Business name')} paid the £100 on the Stripe page. Their Meet invite goes out at the next audit step (straight away if the Airtable automation is on).` } };
+  }
+  if (session.mode !== 'setup') return { ignore: 'unexpected mode ' + session.mode };
+  const si = session.setup_intent && typeof session.setup_intent === 'object' ? session.setup_intent : null;
+  if (!si || si.status !== 'succeeded') return { ignore: 'card not saved (' + (si ? si.status : 'no setup intent') + ')' };
+  const pm = typeof si.payment_method === 'string' ? si.payment_method : (si.payment_method || {}).id;
+  const customer = typeof session.customer === 'string' ? session.customer : (session.customer || {}).id;
+  if (existing.some((r) => fv(r, 'Payment method ID') === pm)) return { ignore: 'already recorded' };
+  const email = String(md.email || (session.customer_details || {}).email || '').toLowerCase();
+  const fields = { 'Payment status': 'Card saved', 'Status': 'Card saved', 'Stripe customer ID': customer, 'Payment method ID': pm, 'Checkout session ID': session.id, 'Booking started at': now,
+    'Client token': randomToken(24), 'Contact email': email, 'Contact name': md.name || '', 'Business name': md.business || md.name || '', 'Contact phone': md.phone || '' };
+  const open = existing.find((r) => !has(r, 'Payment method ID') && !has(r, 'Payment intent ID') && !has(r, 'Payment status'));
   return { fields, recordId: open ? open.id : null,
-    notice: { kind: 'info', audience: 'bilal', clientName: business, text: `£100 audit hold placed by ${name} (${business}, ${email}). Nothing is charged yet. Next: fill "Available slots" in Audit Intakes (one time per line) and they are emailed straight away. If no time is confirmed by day 6, the hold is released.` } };
+    notice: { kind: 'info', audience: 'bilal', clientName: fields['Business name'], text: `New audit booking (card saved, NOT charged):\nName: ${fields['Contact name']}\nBusiness: ${fields['Business name']}\nEmail: ${email}\nPhone: ${fields['Contact phone']}\n\nNext: type your available dates into "Available slots" (one per line, e.g. "Wed 18 Nov 10:00") in Audit Intakes: ${AIRTABLE_LINK}\nThey get an email from The Keystone Team to pick one. If no time is confirmed by day 6, the card is removed.` } };
+}
+
+// Free audit (high-value leads): the website's free link posts here; no Stripe at all.
+function freeBooking(b, S, existing = []) {
+  const v = validateBooking(b);
+  if (v.isBot) return { bot: true };
+  if (!S.free_audit_token || v.x.k !== S.free_audit_token) return { error: 'This free audit link is not valid. Please use the link from your email, or book the standard audit.' };
+  if (v.errors.length) return { error: 'Please add ' + v.errors.join(', ') + '.' };
+  const now = new Date().toISOString();
+  const fields = { 'Payment status': 'Free', 'Status': 'Free', 'Booking started at': now, 'Client token': randomToken(24), 'Contact email': v.x.email, 'Contact name': v.x.name, 'Business name': v.x.business, 'Contact phone': v.x.phone, 'Created': now };
+  const open = existing.find((r) => !has(r, 'Payment status'));
+  return { fields, recordId: open ? open.id : null,
+    notice: { kind: 'info', audience: 'bilal', clientName: v.x.business, text: `New FREE audit booking:\nName: ${v.x.name}\nBusiness: ${v.x.business}\nEmail: ${v.x.email}\nPhone: ${v.x.phone}\n\nNext: type your available dates into "Available slots" in Audit Intakes: ${AIRTABLE_LINK}` } };
 }
 
 // ---------- client pages ----------
@@ -471,7 +566,11 @@ function pickSubmit(rec, body, now = Date.now()) {
   const slot = slots[Number(body.s)];
   if (!slot) return { error: 'That time is no longer available.' };
   Object.assign(fields, { [f.time]: slot.label, [f.at]: slot.start, Status: f.status });
-  return { fields, notice: { kind: 'info', audience: 'bilal', clientName: biz, text: `${biz} picked ${slot.label} for call ${call}. Tick "${call === 1 ? 'Confirm' : 'Confirm call 2'}" in Audit Intakes to ${call === 1 ? 'take the £100 and send the Meet invite' : 'send the Meet invite'}.` }, message: `Thank you, ${slot.label} is requested. Bilal will confirm by email shortly.` };
+  const notice = { kind: 'info', audience: 'bilal', clientName: biz, text: call === 1
+      ? `${biz} picked ${slot.label} for their audit call. YES ${isFree(rec) ? 'books it (free audit)' : 'charges their saved card £100 and books it'}: Google Meet, calendar invite and intake form go out automatically. NO does nothing (send new times by editing "Available slots" and clearing "Slots emailed at").`
+      : `${biz} picked ${slot.label} for call 2. Tick "Confirm call 2" in Audit Intakes to send the Meet invite.` };
+  if (call === 1) notice.approval = { type: 'audit_confirm', ref: biz, summary: `Approve audit call: ${biz}, ${slot.label}`, action: { webhook: `${BASE}/ks-agent-audit-approve`, body: { recordId: rec.id } } };
+  return { fields, notice, message: `Thank you, ${slot.label} is requested. We will confirm by email shortly.` };
 }
 
 const BANDS = ['Under £500k', '£500k–£1M', '£1M–£3M', '£3M–£10M', 'Over £10M'];
@@ -498,7 +597,7 @@ function prepSubmit(rec, b) {
   return { fields, notice: { kind: 'info', audience: 'bilal', clientName: fv(rec, 'Business name'), text: `${fv(rec, 'Business name')} filled in the audit intake form: ${fields['Admin hours per week'] ?? '?'} admin hours a week; top tasks: ${String(b.tasks || '').replace(/\s+/g, ' ').slice(0, 200)}` } };
 }
 
-module.exports = { BASE, TZ, CALL1_MIN, CALL2_MIN, ACTIVE_STATUSES, REPORT_SCHEMA, REPORT_SYSTEM, BANDS,
+module.exports = { BOOKING, BOOKED, AUDIT_FEE_PENCE, SITE, formEncode, chargeReq, paymentPageReq, validateBooking, customerReq, setupSessionReq, freeBooking, paymentPageEmail, isFree, BASE, TZ, CALL1_MIN, CALL2_MIN, ACTIVE_STATUSES, REPORT_SCHEMA, REPORT_SYSTEM, BANDS,
   parseSlot, parseSlots, fmtWhen, decide, apply, setAirtable, fromCheckout, quoteFor, reportPrompt, reportHtml, agreementHtml, mdToHtml,
   stripeReq, meetReq, icsFor, slotsEmail, chaseEmail, releaseEmail, inviteEmail, reminderEmail, reportEmail,
   pickPage, pickSubmit, prepPage, prepSubmit, page, randomToken, has, fv, sel };

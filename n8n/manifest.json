@@ -281,13 +281,28 @@
   {
     "name": "KS Audit Flow",
     "file": "n8n/workflows/ks-audit-flow.json",
-    "nodes": 68,
+    "nodes": 83,
     "attachErrorWorkflow": true,
     "webhooks": [
       {
         "node": "Stripe event",
         "method": "POST",
         "path": "ks-stripe-events"
+      },
+      {
+        "node": "Booking form",
+        "method": "POST",
+        "path": "ks-audit-book"
+      },
+      {
+        "node": "Free booking form",
+        "method": "POST",
+        "path": "ks-audit-free"
+      },
+      {
+        "node": "Approve audit time",
+        "method": "POST",
+        "path": "ks-agent-audit-approve"
       },
       {
         "node": "Airtable change",
