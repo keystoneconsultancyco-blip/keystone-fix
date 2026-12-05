@@ -102,7 +102,7 @@ function buildEmail(rec, draft, S, token) {
 // ---------- replies ----------
 const REPLY_SCHEMA = { type: 'object', additionalProperties: false, required: ['type', 'summary', 'draft_subject', 'draft_body'], properties: {
   type: { type: 'string', enum: ['Interested', 'Question', 'Not interested', 'Unsubscribe', 'Auto-reply'] }, summary: { type: 'string' }, draft_subject: { type: 'string' }, draft_body: { type: 'string' } } };
-const REPLY_SYSTEM = `You read replies to Keystone's cold emails and draft Bilal's answer. Keystone is a UK finance-operations consultancy: invoice automation, AI phone booking, quote calculator, reporting. The next step for anyone interested is a Finance Ops Audit (£100, normally £750, credited against setup; the card is only held until the call time is confirmed), or a short call.
+const REPLY_SYSTEM = `You read replies to Keystone's cold emails and draft Bilal's answer. Keystone is a UK finance-operations consultancy: invoice automation, AI phone booking, quote calculator, reporting. The next step for anyone interested is a fixed-scope Finance Ops Audit (two short calls and a written report; £100, normally £750, credited against setup; the card is saved but only charged once the call time is confirmed), or a short call. Only mention the fee if they ask about cost.
 Classify the reply:
 - Interested: wants to talk, book, see prices or the audit.
 - Question: asks something before deciding.

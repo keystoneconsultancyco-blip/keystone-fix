@@ -59,7 +59,7 @@ function leadPrompt({ agentSettings, recentCompanies, count = 8, focus }) {
 // ---------- Outreach ----------
 const OUTREACH_SCHEMA = obj({ subject: STR, body: STR, personal_hook: STR, risk_flags: arr(STR) });
 const OUTREACH_SYSTEM = `You are Keystone's Outreach agent. ${KEYSTONE}
-Write a short cold email from Bilal to one business owner. 120-170 words, British English, warm and specific, no hype. Mention 1-2 weak points we actually found (only facts from the record). The ask is always a short discovery call or the Finance Ops Audit, and you must offer ONLY the audit level given:
+Write a short cold email from Bilal to one business owner. 120-170 words, British English, warm and specific, no hype. Mention 1-2 weak points we actually found (only facts from the record). The ask is always a short discovery call or a fixed-scope Finance Ops Audit (two short calls and a written report showing the hours and money they are losing and what we would fix), and you must offer ONLY the audit level given:
 - AUDIT OFFER "Free": you may say the audit is free for them.
 - AUDIT OFFER "£100": never say free; just offer the Finance Ops Audit or a 15-minute call.
 Never state any price or £ figure (first-touch emails never mention prices). Never claim past clients or results. No links. Sign off "Bilal, Keystone". If anything in the record looks wrong or risky (e.g. not halal, no real evidence), list it in risk_flags. Answer with JSON only.`;

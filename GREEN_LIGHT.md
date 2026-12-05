@@ -200,6 +200,14 @@ No real money moves in test mode.
    - free audit for High-value leads: `audit_free_link`. Don't post it publicly.
 6. Already done on 5 Dec: the November "hold" Stripe link I made was **deactivated**, so it can't bypass the new flow. Your own older link `buy.stripe.com/eVqdRa…` charges £100 straight away and skips all of this. Archive it in Stripe → Payment links if nothing else uses it.
 
+### T1. Before any cold call: screen numbers against TPS / CTPS (~10 min to set up)
+**Why:** UK law (PECR) bans marketing calls to numbers on the **Corporate TPS** (companies) or the **TPS** (individuals and sole traders) unless they've agreed to hear from you. Breaches are fined by the ICO. The cold-call script in `docs/audit-call-scripts.md` assumes you screen first. Cold *emails* don't need this: they rely on the Companies House check (C1).
+**Where:** https://www.tpsonline.org.uk (official registers, and the screening services they license) · ICO guidance: https://ico.org.uk → search "telephone marketing".
+1. Choose a TPS/CTPS screening option on the TPS site that suits a small number of calls. I couldn't find current prices; check before paying.
+2. Before each call session, screen the numbers. Note "TPS checked [date]" in Prospects → Your notes.
+3. If a number is registered: don't call. Email instead (limited companies only; cold outreach does that).
+4. Keep a do-not-call note on anyone who says "don't call again" (Prospects → Do not email + Your notes).
+
 ### Already done (5 Dec, no input needed)
 - Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.
 - Resend webhook `d5e3b9eb-276e-4f5c-a227-1116da12670b` → `https://keystoneconsultancy.app.n8n.cloud/webhook/ks-resend-events` for `email.received`, `email.bounced`, `email.complained`.

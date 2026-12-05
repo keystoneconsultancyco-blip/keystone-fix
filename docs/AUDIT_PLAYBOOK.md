@@ -1,5 +1,7 @@
 # Finance Ops Audit playbook
 
+Call scripts (cold call, discovery call 1 across the five pillars, follow-up call): **`docs/audit-call-scripts.md`**.
+
 The £100 audit (normally £750) from payment to signed client. The system does the admin; you run two calls.
 Prices always come from `docs/PRICING.md`. Never quote a price that is not on that list.
 
