@@ -58,6 +58,11 @@ async function waitExec(afterId, ms = 20000) {
 }
 const hook = (p, opts = {}) => fetch(N8N + '/webhook/' + p, { redirect: 'manual', ...opts }).then(async (r) => ({ status: r.status, text: (await r.text()).slice(0, 300) }));
 
+async function realInvoicingClients() {
+  const f = encodeURIComponent("AND({Status} = 'Active', {Invoicing on}, NOT({Is demo/test}))");
+  const r = await fetch(`https://api.airtable.com/v0/${AT.baseId}/${AT.tables.clients}?filterByFormula=${f}&maxRecords=1`, { headers: { Authorization: 'Bearer ' + airtableToken() } });
+  return (((await r.json()).records) || []).length;
+}
 async function activate(names) {
   const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8'));
   const wasOn = new Set(before.filter((w) => w.active).map((w) => beforeName(w.name)));
@@ -66,6 +71,8 @@ async function activate(names) {
     const w = all.find((x) => x.name === name);
     if (!w) { console.log('  MISSING  ', name); continue; }
     if (!wasOn.has(name) && !NEW_SINCE_PAUSE.includes(name)) { console.log('  skipped   ', name, '(was off before the pause)'); continue; }
+    // The Sheet Poller (about 850 runs a month) does nothing until a real client has invoicing on: leave it off till then.
+    if (name === '[Stock] Invoice Automation - Sheet Poller' && !(await realInvoicingClients())) { console.log('  kept off  ', name, '(no real client with invoicing yet: saves ~850 executions a month)'); continue; }
     const r = await n8n('POST', `/workflows/${w.id}/activate`);
     console.log(r.status < 300 && r.body.active ? '  ON       ' : '  FAILED   ', name, r.status < 300 ? '' : JSON.stringify(r.body).slice(0, 200));
   }
@@ -140,7 +147,8 @@ async function status() {
     return;
   }
   if (stage === 'check') {
-    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => beforeName(w.name)).concat(NEW_SINCE_PAUSE);
+    const hasRealInvoicing = await realInvoicingClients();
+    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => beforeName(w.name)).concat(NEW_SINCE_PAUSE).filter((nm) => nm !== '[Stock] Invoice Automation - Sheet Poller' || hasRealInvoicing);
     const on = new Set((await workflows()).filter((w) => w.active).map((w) => w.name));
     const missing = before.filter((n) => !on.has(n));
     console.log(`Active now: ${on.size}. Active before the pause: ${before.length}. Missing: ${missing.length ? missing.join(', ') : 'none'}`);

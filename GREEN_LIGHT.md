@@ -124,6 +124,39 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
 4. When I confirm the pass: back at https://resend.com/api-keys → the **old** key → **…** → Delete.
 5. I'll then open a secure form for the same new key, so my own setup checks keep working. You paste it there, never in chat.
 
+### C1. Companies House API key (free, ~10 min)
+**Why:** Cold outreach only emails active limited companies and LLPs, which is what makes cold B2B email legal under PECR. The check needs this key. Without it, no prospect is ever marked "Cold email OK".
+**Where:** https://developer.company-information.service.gov.uk/
+1. **Sign in / Register**: create an account with your email (the same GOV.UK-style login as Companies House WebFiling is fine).
+2. Go to **Your applications** → **Create an application**:
+   - Name: `Keystone outreach`;
+   - Description: `Checks prospects are limited companies before B2B email`;
+   - Environment: **Live**.
+3. Open the application → **Create new key** → key type **REST** → Create. Copy the key (a long string of letters and dashes).
+4. n8n → https://keystoneconsultancy.app.n8n.cloud/home/credentials → **Add credential** → search **Basic Auth**:
+   - Name: `Keystone Companies House` (exactly);
+   - User: the key;
+   - Password: leave **empty**.
+   - **Save**.
+5. Tell me "CH key added". I run `NODE_USE_ENV_PROXY=1 node --no-warnings scripts/ch-test.js` (1 execution, looks up Tesco PLC). Pass: `PASS: TESCO PLC (00445790), type plc, status active`. Then I redeploy KS Cold Outreach so its Companies House step is connected.
+
+### C2. Business address for cold emails (~5 min, or ~15 min with a virtual office)
+**Why:** UK marketing emails must show who sent them and a postal address. Every cold email footer shows `business_address`, and nothing sends while it's empty.
+**Where:** Airtable → Keystone Client Finder → **Keystone Settings** → row `business_address`: https://airtable.com/app8WDGaKEamwXTqh/tblpgFrCOqt5H5yFn
+1. Type the full postal address on one line, e.g. `Keystone, 12 Example Road, Slough SL1 1AA`.
+2. To avoid showing your home address, buy a virtual business address first and use that. Checked 5 Dec 2026; prices are the providers' own, usually excluding VAT; check what's included before paying:
+   - **The Hoxton Mix** (London EC2A): about £21/month billed yearly, £24.99/month billed monthly; mail scanning included. https://www.hoxtonmix.com/
+   - **BetaOffice** (London EC2A): £23.99/month or £236/year, with digital mail handling (fair use). https://betaoffice.uk/
+   - **No.1 Business Centre** (budget): about £80/year for a basic business address. https://no1businesscentre.co.uk/
+   - As a sole trader you need a **trading/correspondence address**. A "registered office" add-on is only needed for a limited company, so don't pay for it now.
+3. Tell me "address in". I check the cold email footer shows it (simulated, no executions).
+
+### N1. Upgrade n8n to Pro the day your first client signs (~3 min)
+**Why:** With everything running and no clients, Keystone uses about **1,190 executions a month** (47% of Starter's 2,500). One client takes it to about **3,150** (over Starter), five clients to about **7,600**. Pro (10,000) covers roughly 8 clients. Breakdown: `docs/N8N_USAGE.md`, or run `node scripts/exec-budget.js --clients N`.
+**Where:** n8n → https://keystoneconsultancy.app.n8n.cloud → Settings → **Usage and plan** → Upgrade.
+1. When the first client signs: upgrade to **Pro**. The payment is yours.
+2. Then set Keystone Settings `n8n_monthly_executions` = `10000`, so the 80% usage alert uses the new limit.
+
 ### Already done (5 Dec, no input needed)
 - Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.
 - Resend webhook `d5e3b9eb-276e-4f5c-a227-1116da12670b` → `https://keystoneconsultancy.app.n8n.cloud/webhook/ks-resend-events` for `email.received`, `email.bounced`, `email.complained`.
