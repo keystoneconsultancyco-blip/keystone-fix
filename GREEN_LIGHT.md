@@ -38,36 +38,18 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
 | Bilal Khan \| Keystone &lt;bilal.khan@keystoneconsultancyuk.co.uk&gt; | outreach, proposals, audits, nurture, client emails from Bilal |
 | Keystone Accounts &lt;accounts@keystoneconsultancyuk.co.uk&gt; | invoices, quotes, payment reminders |
 | Keystone Operations &lt;operations@keystoneconsultancyuk.co.uk&gt; | bookings, reports, alerts, all automatic notifications |
+| The Keystone Team &lt;team@keystoneconsultancyuk.co.uk&gt; | cold emails, the website quote code, audit booking emails |
 
-  Reply-To on every email: keystoneconsultancy.co@gmail.com. All four are editable in Keystone Settings (`sender_personal`, `sender_accounts`, `sender_operations`, `reply_to`). A client with their own From address keeps it.
-- **Domain:** on 15 Nov Resend showed the domain as **failed**: none of the DNS records were found. Add the records from the DNS email in Namecheap first. Switch-On (Step 3) then asks Resend to check again.
+  Reply-To: emails to clients and prospects → bilal.khan@keystoneconsultancyuk.co.uk (cold emails → team@reply.keystoneconsultancyuk.co.uk, so replies are logged). Only emails to Bilal himself have the gmail as Reply-To; clients never see it. Editable in Keystone Settings (`sender_personal`, `sender_accounts`, `sender_operations`, `sender_team`, `client_contact_email`). A client with their own From address keeps it.
+- **Domain:** must be **verified** in Resend first (Launch inputs R1).
 
-## Step 0c: audit flow (built 15 Nov, see `docs/AUDIT_PLAYBOOK.md`)
-Do these before Step 3, which switches on **KS Audit Flow**:
-1. **n8n credential "Keystone Stripe":** n8n → Credentials → New → **Header Auth**. Name: `Keystone Stripe`; header name: `Authorization`; value: `Bearer rk_live_…`, the same restricted key you gave me. Then run Step 0b again so the Stripe steps are redeployed.
-2. **Stripe webhook on:** Stripe → Developers → Webhooks → "Keystone audit flow (KS Audit Flow)" (`we_1Uc7iYJR8vcxCxOmQ9hh9x4B`) → **Enable**. Or ask me to enable it.
-3. **Airtable automation:** Airtable → Keystone Client Finder → Automations → Create:
-   - **Trigger:** "When a record is updated", table **Audit Intakes**. Fields: Available slots, Confirm, Confirmed time at, Call 1 notes, Approve report, Call 2 slots, Confirm call 2, Call 2 confirmed at, Outcome.
-   - **Action:** "Run a script". Input variable `recordId` = the trigger's Airtable record ID. Script:
-     ```js
-     const cfg = input.config();
-     const settings = await base.getTable('Keystone Settings').selectRecordsAsync({ fields: ['Setting', 'Value'] });
-     const row = settings.records.find((r) => r.getCellValueAsString('Setting') === 'audit_hook_token');
-     await fetch('https://keystoneconsultancy.app.n8n.cloud/webhook/ks-audit-step', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-       body: JSON.stringify({ recordId: cfg.recordId, token: row ? row.getCellValueAsString('Value') : '' }) });
-     ```
-   - Turn it on. If your Airtable plan has no "Run a script" action, skip this: the audit flow still checks every 2 hours from 09:05 to 19:05, so things you tick are actioned within 2 hours instead of straight away.
-4. **Email forwarding:** Namecheap → Domain → **Redirect Email**: `bilal.khan@`, `accounts@` and `operations@` keystoneconsultancyuk.co.uk → your gmail. Client replies go to bilal.khan@, so test it by sending an email there.
-5. **Website contact address:** once forwarding works, merge branch `green-light-contact` in `keystone-website-v3`. It replaces the gmail with bilal.khan@ on every page.
-6. **Before the first Won:** a solicitor checks `docs/CLIENT_AGREEMENT.md`, then set `agreement_approved` = yes and fill `keystone_xero_tenant_id`.
+## Step 0c: audit flow (built 15 Nov, rebuilt 5 Dec; see `docs/AUDIT_PLAYBOOK.md`)
+Before Step 3 (which switches on **KS Audit Flow**), these Launch inputs must be done: **S1** (tested in Stripe test mode), **S3** (live key + webhook), **R1/R2** (email), **A1** (Airtable automation, optional), and **L1** before the first Won.
 
 ## Step 0d: cold outreach (built 16 Nov, `ops/lib/coldoutreach.js`)
-1. **Companies House API key** (free): register at developer.company-information.service.gov.uk, create an application, then add a "REST" API key. In n8n → Credentials → New → **Basic Auth**: name `Keystone Companies House`, user = the key, password empty. Then run Step 0b again.
-2. **Business address:** Keystone Settings → `business_address`. Every cold email shows it; nothing sends while it is empty. A virtual office address is fine if you'd rather not show your home.
-3. **Receiving replies:** Resend → Domains → add `reply.keystoneconsultancyuk.co.uk` with **receiving** switched on. Add the MX record Resend shows in Namecheap (host `reply`). Replies to cold emails go to team@reply.…
-4. **Resend webhook:** Resend → Webhooks → add `https://keystoneconsultancy.app.n8n.cloud/webhook/ks-resend-events` with events `email.received`, `email.bounced`, `email.complained`. Or ask me to create it.
-5. **n8n Resend key must be full access** (credential "Header Auth account 2"), so n8n can read the replies.
-6. **How it runs:**
+Needs Launch inputs **R1, R3, C1 and C2**. Receiving replies and the Resend webhook were done on 5 Dec.
+
+**How it runs:**
    - You approve the first 20 cold emails one by one (Outreach agent YES/NO, all from The Keystone Team, with footer).
    - Then KS Cold Outreach sends automatically on weekdays at 09:40 and 13:40: 10 a day in week 1, 20 in week 2, 30 in week 3, and 40 from week 4.
    - Only prospects that Companies House shows as an active limited company or LLP are emailed.
@@ -75,9 +57,30 @@ Do these before Step 3, which switches on **KS Audit Flow**:
    - To stop at any time: `cold_outreach` = off.
 
 ## Launch inputs (December 2026): Bilal's to-dos
-Grouped and timed in Task 8. Each item: what, why, where, steps.
+Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to spread, so everything else gets done while it does. Each item: why, where, numbered steps. When an item asks you to paste a key into n8n, that is part of the item.
 
-### R1. DNS records for email (Namecheap, ~15 min)
+| # | Item | Site | Time | Can do now? |
+|---|---|---|---|---|
+| 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | Yes |
+| 2 | R2 Email forwarding | Namecheap | 5 min | Yes |
+| 3 | R3 Rotate the Resend key | Resend + n8n | 5 min | Yes |
+| 4 | C1 Companies House key | Companies House + n8n | 10 min | Yes |
+| 5 | C2 Business address | Airtable (+ virtual office) | 5–15 min | Yes |
+| 6 | A1 Airtable automation | Airtable | 10 min | Yes (optional) |
+| 7 | S1 Stripe test key | Stripe + n8n | 10 min | Yes |
+| 8 | S2 Stripe account for live | Stripe | 20 min | Yes |
+| 9 | T1 TPS/CTPS screening | TPS website | 10 min | Before your first cold call |
+| 10 | L1 Solicitor checks the agreement | Solicitor | (their time) | Before the first Won |
+| 10b | L2 Footer "Ltd" wording | Website | 1 min | Yes |
+| 11 | S3 Switch Stripe to live | Stripe + n8n | 5 min | At GREEN LIGHT |
+| 12 | N1 n8n Pro | n8n | 3 min | The day the first client signs |
+| 13 | P1 Twilio number | Twilio + n8n | 30 min + Twilio's review | **Blocked: needs your HMRC UTR** |
+
+About **1 h 30 min** of your time for items 1–9.
+
+### — Namecheap —
+
+#### R1. DNS records for email (Namecheap, ~15 min)
 **Why:** Resend can't send from keystoneconsultancyuk.co.uk, and can't receive replies, until these exist. On 5 Dec the main domain showed **failed** (no records found).
 **Where:** https://ap.www.namecheap.com/domains/list → **Manage** next to keystoneconsultancyuk.co.uk → **Advanced DNS**.
 1. **Host Records** → Add New Record, then type the host exactly as shown (Namecheap adds the domain itself):
@@ -105,7 +108,7 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
 3. Host Records: keep (or add) TXT `@` = `v=spf1 include:spf.efwd.registrar-servers.com ~all`. Namecheap's forwarding needs it.
 4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
 
-### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (Namecheap, ~5 min)
+#### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (Namecheap, ~5 min)
 **Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
 **Where:** Namecheap → Domain List → Manage → **Redirect Email**.
 1. Add forwarders: `bilal.khan` → your gmail; `accounts` → your gmail; `operations` → your gmail; `team` → your gmail.
@@ -115,7 +118,9 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
    - in R1, replace the five `eforward` rows with `mx1.improvmx.com` (10) and `mx2.improvmx.com` (20);
    - replace the `@` SPF with `v=spf1 include:spf.improvmx.com ~all`.
 
-### R3. Rotate the Resend API key: it was exposed (Resend, ~5 min)
+### — Resend —
+
+#### R3. Rotate the Resend API key: it was exposed (Resend, ~5 min)
 **Why:** The current key was exposed. The new one must be **Full access**, because n8n reads cold-email replies with it.
 **Where:** https://resend.com/api-keys
 1. **Create API Key** → name `Keystone n8n (Dec 2026)` → Permission **Full access** → Domain **All domains** → Add. Copy the key (`re_…`); you only see it once.
@@ -124,7 +129,9 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
 4. When I confirm the pass: back at https://resend.com/api-keys → the **old** key → **…** → Delete.
 5. I'll then open a secure form for the same new key, so my own setup checks keep working. You paste it there, never in chat.
 
-### C1. Companies House API key (free, ~10 min)
+### — Companies House —
+
+#### C1. Companies House API key (free, ~10 min)
 **Why:** Cold outreach only emails active limited companies and LLPs, which is what makes cold B2B email legal under PECR. The check needs this key. Without it, no prospect is ever marked "Cold email OK".
 **Where:** https://developer.company-information.service.gov.uk/
 1. **Sign in / Register**: create an account with your email (the same GOV.UK-style login as Companies House WebFiling is fine).
@@ -140,7 +147,9 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
    - **Save**.
 5. Tell me "CH key added". I run `NODE_USE_ENV_PROXY=1 node --no-warnings scripts/ch-test.js` (1 execution, looks up Tesco PLC). Pass: `PASS: TESCO PLC (00445790), type plc, status active`. Then I redeploy KS Cold Outreach so its Companies House step is connected.
 
-### C2. Business address for cold emails (~5 min, or ~15 min with a virtual office)
+### — Airtable —
+
+#### C2. Business address for cold emails (~5 min, or ~15 min with a virtual office)
 **Why:** UK marketing emails must show who sent them and a postal address. Every cold email footer shows `business_address`, and nothing sends while it's empty.
 **Where:** Airtable → Keystone Client Finder → **Keystone Settings** → row `business_address`: https://airtable.com/app8WDGaKEamwXTqh/tblpgFrCOqt5H5yFn
 1. Type the full postal address on one line, e.g. `Keystone, 12 Example Road, Slough SL1 1AA`.
@@ -151,13 +160,23 @@ Grouped and timed in Task 8. Each item: what, why, where, steps.
    - As a sole trader you need a **trading/correspondence address**. A "registered office" add-on is only needed for a limited company, so don't pay for it now.
 3. Tell me "address in". I check the cold email footer shows it (simulated, no executions).
 
-### N1. Upgrade n8n to Pro the day your first client signs (~3 min)
-**Why:** With everything running and no clients, Keystone uses about **1,190 executions a month** (47% of Starter's 2,500). One client takes it to about **3,150** (over Starter), five clients to about **7,600**. Pro (10,000) covers roughly 8 clients. Breakdown: `docs/N8N_USAGE.md`, or run `node scripts/exec-budget.js --clients N`.
-**Where:** n8n → https://keystoneconsultancy.app.n8n.cloud → Settings → **Usage and plan** → Upgrade.
-1. When the first client signs: upgrade to **Pro**. The payment is yours.
-2. Then set Keystone Settings `n8n_monthly_executions` = `10000`, so the 80% usage alert uses the new limit.
+#### A1. Airtable automation so ticks act straight away (Airtable, ~10 min, optional)
+**Why:** Without it, things you tick in Audit Intakes (Confirm, Approve report, Outcome…) are picked up by the 2-hourly check (09:05–19:05). With it, they act within seconds.
+**Where:** Airtable → Keystone Client Finder → **Automations** → Create.
+1. **Trigger:** "When a record is updated", table **Audit Intakes**. Fields: Available slots, Confirm, Confirmed time at, Call 1 notes, Approve report, Call 2 slots, Confirm call 2, Call 2 confirmed at, Outcome.
+2. **Action:** "Run a script". Input variable `recordId` = the trigger's Airtable record ID. Script:
+   ```js
+   const cfg = input.config();
+   const settings = await base.getTable('Keystone Settings').selectRecordsAsync({ fields: ['Setting', 'Value'] });
+   const row = settings.records.find((r) => r.getCellValueAsString('Setting') === 'audit_hook_token');
+   await fetch('https://keystoneconsultancy.app.n8n.cloud/webhook/ks-audit-step', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify({ recordId: cfg.recordId, token: row ? row.getCellValueAsString('Value') : '' }) });
+   ```
+3. Turn it on. If your Airtable plan has no "Run a script" action, skip this item.
 
-### S1. Stripe TEST-mode key, to test the audit booking (Stripe + n8n, ~10 min)
+### — Stripe —
+
+#### S1. Stripe TEST-mode key, to test the audit booking (Stripe + n8n, ~10 min)
 **Why:** The new audit booking is built and tested in simulation (16 tests), but it must run once against Stripe test mode before going live:
 - the card is saved without charging;
 - your one-click YES charges £100 off-session;
@@ -183,14 +202,14 @@ No real money moves in test mode.
    - book once through the website page with a test card, approve with the YES link, and check the charge, Google Meet and emails (about 8 executions);
    - delete the test data.
 
-### S2. Stripe account ready for live payments (Stripe, ~20 min, your details only)
+#### S2. Stripe account ready for live payments (Stripe, ~20 min, your details only)
 **Why:** Live charges need a fully activated Stripe account. One already exists: the live key worked on 15 Nov. You only need to finish anything Stripe still asks for.
 **Where:** https://dashboard.stripe.com/ (Test mode **off**) → the banner or **Settings → Business** shows anything outstanding.
 1. Complete any outstanding identity, business and **bank account for payouts** details. These are yours only; I never enter them.
 2. Settings → **Payments → Payment methods**: card is on (Apple Pay / Google Pay come with it).
 3. Settings → **Public details**: statement descriptor `KEYSTONE AUDIT` or similar, support email `bilal.khan@keystoneconsultancyuk.co.uk`. Not the gmail: clients see this.
 
-### S3. Switch the audit booking to LIVE (at GREEN LIGHT, ~5 min)
+#### S3. Switch the audit booking to LIVE (at GREEN LIGHT, ~5 min)
 1. Live dashboard → Developers → API keys → **Create restricted key**, same permissions as S1. Copy the `rk_live_…` key.
 2. n8n → credentials → **Keystone Stripe** → Value = `Bearer rk_live_…` → Save (replaces the test key).
 3. Stripe live → Developers → Webhooks → "Keystone audit flow (KS Audit Flow)" (`we_1Uc7iYJR8vcxCxOmQ9hh9x4B`) → **Enable**. Or I do it.
@@ -200,7 +219,17 @@ No real money moves in test mode.
    - free audit for High-value leads: `audit_free_link`. Don't post it publicly.
 6. Already done on 5 Dec: the November "hold" Stripe link I made was **deactivated**, so it can't bypass the new flow. Your own older link `buy.stripe.com/eVqdRa…` charges £100 straight away and skips all of this. Archive it in Stripe → Payment links if nothing else uses it.
 
-### P1. Twilio phone number (BLOCKED until your HMRC UTR arrives; then ~30 min + Twilio's review)
+### — n8n —
+
+#### N1. Upgrade n8n to Pro the day your first client signs (~3 min)
+**Why:** With everything running and no clients, Keystone uses about **1,190 executions a month** (47% of Starter's 2,500). One client takes it to about **3,150** (over Starter), five clients to about **7,600**. Pro (10,000) covers roughly 8 clients. Breakdown: `docs/N8N_USAGE.md`, or run `node scripts/exec-budget.js --clients N`.
+**Where:** n8n → https://keystoneconsultancy.app.n8n.cloud → Settings → **Usage and plan** → Upgrade.
+1. When the first client signs: upgrade to **Pro**. The payment is yours.
+2. Then set Keystone Settings `n8n_monthly_executions` = `10000`, so the 80% usage alert uses the new limit.
+
+### — Twilio —
+
+#### P1. Twilio phone number (BLOCKED until your HMRC UTR arrives; then ~30 min + Twilio's review)
 **Why:** The AI phone booking, SMS alerts and YES/NO-by-text all need a UK number. Twilio requires a verified business (regulatory bundle) before it sells a UK number, and as a sole trader that needs your UTR. Everything else is ready: see `docs/TWILIO_SETUP.md`.
 **Where:** https://console.twilio.com → Phone Numbers → **Regulatory Compliance** → Bundles, then Phone Numbers → **Buy a number**.
 1. **Regulatory bundle:** Create a bundle → country **United Kingdom**, number type **Local**, end-user type **Business** (sole trader). Enter your business details, address and UTR, and upload the proof Twilio asks for. These are yours only; I never enter them. Submit, then wait for approval (Twilio says usually 1–3 business days).
@@ -209,13 +238,24 @@ No real money moves in test mode.
 4. **Keystone Settings:** `twilio_account_sid` = `AC…`, `alert_sms_to` = your mobile (`+447…`), `twilio_from` = the new number (`+441…`). Fill `twilio_from` last.
 5. Tell me "number in". I connect it (either KS Switch-On at its next run, or `node ops/scripts/twilio-configure.js --enable-sms` straight away with no n8n executions; for that one you put the SID, token and number SID in `.env`, from `.env.example`), switch on SMS alerts, re-run the Vapi setup, and we do the 4-call test in `docs/TWILIO_SETUP.md` together (about 25 executions).
 
-### T1. Before any cold call: screen numbers against TPS / CTPS (~10 min to set up)
+### — Other —
+
+#### T1. Before any cold call: screen numbers against TPS / CTPS (~10 min to set up)
 **Why:** UK law (PECR) bans marketing calls to numbers on the **Corporate TPS** (companies) or the **TPS** (individuals and sole traders) unless they've agreed to hear from you. Breaches are fined by the ICO. The cold-call script in `docs/audit-call-scripts.md` assumes you screen first. Cold *emails* don't need this: they rely on the Companies House check (C1).
 **Where:** https://www.tpsonline.org.uk (official registers, and the screening services they license) · ICO guidance: https://ico.org.uk → search "telephone marketing".
 1. Choose a TPS/CTPS screening option on the TPS site that suits a small number of calls. I couldn't find current prices; check before paying.
 2. Before each call session, screen the numbers. Note "TPS checked [date]" in Prospects → Your notes.
 3. If a number is registered: don't call. Email instead (limited companies only; cold outreach does that).
 4. Keep a do-not-call note on anyone who says "don't call again" (Prospects → Do not email + Your notes).
+
+#### L1. Client agreement checked by a solicitor (before the first Won)
+**Why:** Setting Outcome = Won sends `docs/CLIENT_AGREEMENT.md` as the agreement. It is a draft until a solicitor has read it.
+1. Send `docs/CLIENT_AGREEMENT.md` to a solicitor; apply their changes (or ask me to).
+2. Keystone Settings: `agreement_approved` = `yes`, and fill `keystone_xero_tenant_id` (so the setup invoice comes from Keystone's own Xero).
+
+#### L2. Website footer says "KEYSTONE FINANCE OPS LTD" (decision, ~1 min)
+**Why:** You trade as a sole trader. Using "Ltd" when you're not a limited company is not allowed under UK company law, and cold emails rely on being accurate about who you are.
+1. Tell me which wording you want, e.g. `KEYSTONE` or `Keystone Consultancy, Bilal Khan (sole trader)`. I change the footer on `index.html`, `privacy.html` and the other pages.
 
 ### Already done (5 Dec, no input needed)
 - Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.
@@ -227,7 +267,7 @@ No real money moves in test mode.
 ```bash
 NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js alerts
 ```
-Switches on **KS Ops - Notify** and **KS Ops - Failure Alerts**. Pass: both say `ON` and `active`.
+Switches on **KS Ops - Notify** and **Keystone – Error Alerts**. Pass: both say `ON` and `active`.
 
 ## Step 2: core services
 ```bash
@@ -265,6 +305,8 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
 1. **Website** (`keystone-website-v3`, branch `main`):
    - In `script.js`, set `var CALC_PAUSED = false;`.
    - In `index.html` and `services.html`, un-comment the two `<!-- PAUSED until GREEN LIGHT: ... -->` demo links.
+   - In `book-audit.js`, set `BOOK_PAUSED = false` (only once S1 has passed and S3 is done).
+   - Once R2 forwarding is proven, merge branch `green-light-contact` (replaces the gmail with bilal.khan@ on every page).
    - Commit and push. GitHub Pages republishes in about a minute.
    - Then open the live site, click "Get your estimate", and check the form appears (not "coming soon").
 2. **Jarvis** (`Jarvis` repo, branch `main`):
