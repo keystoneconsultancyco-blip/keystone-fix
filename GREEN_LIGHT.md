@@ -62,7 +62,7 @@ Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to s
 | # | Item | Site | Time | Can do now? |
 |---|---|---|---|---|
 | 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | ✅ **Done 7 Dec**: both domains verified in Resend |
-| 2 | R2 Email forwarding | Namecheap | 5 min | Yes |
+| 2 | R2 Email forwarding | ImprovMX + Namecheap | 10 min | ImprovMX done; MX swap + test left |
 | 3 | R3 Rotate the Resend key | Resend + n8n | 5 min | Yes |
 | 4 | C1 Companies House key | Companies House + n8n | 10 min | Yes |
 | 5 | C2 Business address | Airtable (+ virtual office) | 5–15 min | Yes |
@@ -95,30 +95,46 @@ About **1 h 30 min** of your time for items 1–9.
 | TXT | `_dmarc` | `v=DMARC1; p=none;` | Automatic |
 | TXT | `resend._domainkey.reply` | `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDEoAGSZ+5jMpxNGGdxiENqDWglMifPL1BtNbABGm/Rny7ihMdiKHm+rPkOtTXI2dr1R0S+WbiuuKOCQegoFZ1soTeo3ILCGN/A2+os3on4AEJGwE1J96gT+RzDoW73dW7fUdN7a76d238IeWWo0P2R17acHaUFkL8GJXKvwdUUnQIDAQAB` | Automatic |
 
-2. **Mail Settings** → choose **Custom MX** and add these rows. The first five keep your forwarding (R2) working:
+2. **Mail Settings** → choose **Custom MX** and add these rows. The two `@` rows send your mail to ImprovMX, which forwards it (R2):
 
 | Host | Mail server | Priority |
 |---|---|---|
-| `@` | `eforward1.registrar-servers.com` | 10 |
-| `@` | `eforward2.registrar-servers.com` | 10 |
-| `@` | `eforward3.registrar-servers.com` | 10 |
-| `@` | `eforward4.registrar-servers.com` | 15 |
-| `@` | `eforward5.registrar-servers.com` | 20 |
+| `@` | `mx1.improvmx.com` | 10 |
+| `@` | `mx2.improvmx.com` | 20 |
 | `send` | `feedback-smtp.eu-west-1.amazonses.com` | 10 |
 | `reply` | `receive-euw1.forge.rmta.net` | 10 |
 
-3. Host Records: keep (or add) TXT `@` = `v=spf1 include:spf.efwd.registrar-servers.com ~all`. Namecheap's forwarding needs it.
+   (Until 7 Dec this table had five `eforward…registrar-servers.com` rows for Namecheap's own forwarding. They are replaced by the two ImprovMX rows; see R2 for why.)
+3. Host Records: TXT `@` = `v=spf1 include:spf.improvmx.com ~all` (ImprovMX's forwarding needs it; it replaces the old `spf.efwd.registrar-servers.com` value). **No clash with Resend:** Resend's SPF is on the `send` subdomain (TXT `send` above), and a domain may only have one SPF record per name, which is the case here: one on `@` (ImprovMX) and one on `send` (Resend).
 4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
 
-#### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (Namecheap, ~5 min)
+#### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (ImprovMX, ~10 min)
+> **Status 7 Dec 2026:** ImprovMX set up (aliases and catch-all, below). Waiting for the Namecheap MX/SPF swap, then the 4-address test (I send one email to each; you confirm they arrive).
+
 **Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
-**Where:** Namecheap → Domain List → Manage → **Redirect Email**.
-1. Add forwarders: `bilal.khan` → your gmail; `accounts` → your gmail; `operations` → your gmail; `team` → your gmail.
-2. Save. In the input session I send a test to bilal.khan@ and we check it lands in your gmail.
-3. If Namecheap says forwarding only works in "Email Forwarding" mode (it can conflict with R1's Custom MX), use the free **ImprovMX** instead (https://improvmx.com):
-   - add the domain and the same four aliases;
-   - in R1, replace the five `eforward` rows with `mx1.improvmx.com` (10) and `mx2.improvmx.com` (20);
-   - replace the `@` SPF with `v=spf1 include:spf.improvmx.com ~all`.
+**Route used: ImprovMX (free), https://improvmx.com.** Namecheap's own forwarding (Domain → Redirect Email) is **not used**: it only works when Mail Settings is "Email Forwarding", and R1 needs **Custom MX** for the `send` and `reply` rows, so Namecheap shows "Your domain is using other email service" and blocks it.
+
+**Done:**
+- ImprovMX account (login keystoneconsultancy.co@gmail.com), domain `keystoneconsultancyuk.co.uk` added.
+- Aliases, all forwarding to **keystoneconsultancy.co@gmail.com**: `bilal.khan`, `accounts`, `operations`, `team`, plus the catch-all `*` (any other address @keystoneconsultancyuk.co.uk).
+- Replies to cold emails go to `team@reply.keystoneconsultancyuk.co.uk`. That is the separate `reply` subdomain, received by Resend and logged in Airtable, so it doesn't pass through ImprovMX.
+
+**Steps left:**
+1. Namecheap → Advanced DNS → Mail Settings (Custom MX): delete the five `eforward1–5.registrar-servers.com` rows; add `@` → `mx1.improvmx.com` (10) and `@` → `mx2.improvmx.com` (20). Keep the `send` and `reply` rows.
+2. Host Records: change TXT `@` to `v=spf1 include:spf.improvmx.com ~all`.
+3. Tell me **"MX swapped"**. I check the records from outside, then send one test email to each of the four addresses; you confirm all four arrived in keystoneconsultancy.co@gmail.com. ImprovMX's dashboard should also show the domain as "Email forwarding active".
+
+**Personal gmail still used as a destination (checked 7 Dec, nothing changed; your decision):**
+
+| Where | Current value | What it's for | Suggested |
+|---|---|---|---|
+| Keystone Settings → `alert_email` | khan.bilalbk408@gmail.com | YES/NO approvals, Ops summaries and other notices to you | `keystoneconsultancy.co@gmail.com` (or `bilal.khan@…`, which now forwards there) |
+| `ops/lib/log.js` → `OPS_EMAIL` | same | fallback for alerts while the domain is unverified (Resend's test sender only reaches the Resend account owner) | can switch now the domain is verified |
+| `ops/lib/registry.js` → `TEST_INBOX` | same | where demo-client "customer" emails go | same reason as above |
+| `ops/scripts/email-test.js` default recipient | same | my one-off key test | same |
+| `ops/changes/03b, 06, 08` (old patches) | same | demo-client invoice / call / report emails in the [Stock] workflows | same |
+
+Already correct: `reply_to` = keystoneconsultancy.co@gmail.com (only on emails to you), `error_alert_to` and `client_contact_email` = bilal.khan@ (forwards to keystoneconsultancy.co@gmail.com). Say **"switch alerts to Keystone gmail"** and I change all of the above to keystoneconsultancy.co@gmail.com.
 
 ### — Resend —
 
