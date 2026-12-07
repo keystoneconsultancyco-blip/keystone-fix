@@ -56,13 +56,26 @@ Needs Launch inputs **R1, R3, C1 and C2**. Receiving replies and the Resend webh
    - Interested replies come to you as a YES/NO with a drafted answer. Every Monday you get a summary.
    - To stop at any time: `cold_outreach` = off.
 
+## ☀️ MORNING SUMMARY (8 Dec): your to-dos today, in order
+Overnight: email DNS done and verified; ImprovMX forwarding live; 4 test emails delivered; website footer fixed and live. 0 n8n executions used on 7 Dec.
+
+| # | What you do | Time | Then say |
+|---|---|---|---|
+| 1 | **Check forwarding:** in keystoneconsultancy.co@gmail.com, find 4 emails titled `[KS TEST] Forwarding test: …@` (bilal.khan, accounts, operations, team). Check Spam too. Delete them after. | 2 min | **"forwarding OK"** (or tell me which are missing) |
+| 2 | **R3: new Resend key:** steps in R3 below (create a Full-access key, put it in n8n credential "Header Auth account 2"; don't delete the old one yet). | 5 min | **"key in n8n"** |
+| 3 | **C1: Companies House key:** steps in C1 below (free; Basic Auth credential "Keystone Companies House", key as the user, empty password). | 10 min | **"CH key added"** |
+| 4 | **C2: business address:** type it on one line into Keystone Settings → `business_address` (virtual office options in C2). | 5–15 min | **"address in"** |
+| 5 | **S1: Stripe test key** (later, when you have time): steps in S1 below. | 10 min | **"Stripe test key in"** |
+
+After "key in n8n" I'll open a secure form for the same key; paste it only there, never in chat. Then I'll remind you to delete the old key.
+
 ## Launch inputs (December 2026): Bilal's to-dos
 Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to spread, so everything else gets done while it does. Each item: why, where, numbered steps. When an item asks you to paste a key into n8n, that is part of the item.
 
 | # | Item | Site | Time | Can do now? |
 |---|---|---|---|---|
 | 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | ✅ **Done 7 Dec**: both domains verified in Resend |
-| 2 | R2 Email forwarding | ImprovMX + Namecheap | 10 min | ImprovMX done; MX swap + test left |
+| 2 | R2 Email forwarding | ImprovMX + Namecheap | 2 min | Set up and tested; **you check the 4 emails arrived** |
 | 3 | R3 Rotate the Resend key | Resend + n8n | 5 min | Yes |
 | 4 | C1 Companies House key | Companies House + n8n | 10 min | Yes |
 | 5 | C2 Business address | Airtable (+ virtual office) | 5–15 min | Yes |
@@ -109,7 +122,7 @@ About **1 h 30 min** of your time for items 1–9.
 4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
 
 #### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (ImprovMX, ~10 min)
-> **Status 7 Dec 2026 (late):** ImprovMX set up. The MX/SPF swap is **live**: checked from public DNS, all 12 R1/R2 checks pass (mx1/mx2.improvmx.com, one SPF on `@`, no old eforward rows), and both Resend domains are still **verified**. Left: the 4-address test after you say **"MX swapped"**.
+> **Status 7 Dec 2026, night:** MX/SPF swap live (checked via Google and Cloudflare DNS); both Resend domains verified. **4 test emails sent** (subject `[KS TEST] Forwarding test: …@`), one each to bilal.khan@, accounts@, operations@ and team@, from operations@ via Resend (0 n8n executions). Resend shows all 4 **delivered** (accepted by ImprovMX). **Left: Bilal confirms all 4 are in keystoneconsultancy.co@gmail.com** (check Spam too), then reply **"forwarding OK"**.
 
 **Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
 **Route used: ImprovMX (free), https://improvmx.com.** Namecheap's own forwarding (Domain → Redirect Email) is **not used**: it only works when Mail Settings is "Email Forwarding", and R1 needs **Custom MX** for the `send` and `reply` rows, so Namecheap shows "Your domain is using other email service" and blocks it.
