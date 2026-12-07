@@ -78,12 +78,15 @@ function quota({ S = {}, approvedSent = 0, sentToday = 0, now = Date.now() }) {
 
 // ---------- the email ----------
 function unsubUrl(rec, token) { return `${BASE}/ks-unsubscribe?p=${encodeURIComponent(rec.id)}&t=${encodeURIComponent(token)}`; }
+// Who sends cold emails, as a sole trader (never "Ltd"). Keystone Settings > trading_name can override it.
+const TRADING_NAME = 'Keystone Consultancy – Bilal Khan, trading as Keystone';
 function footer(rec, S, token) {
   const addr = S.business_address || '';
+  const who = S.trading_name || TRADING_NAME;
   const url = unsubUrl(rec, token);
   return {
-    text: `\n\n--\nThe Keystone Team · Keystone, ${addr}\nWe found your business email on your website and thought this could help ${fv(rec, 'Company') || 'you'}. Not interested? Unsubscribe here and we will never email you again: ${url}`,
-    html: `<p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:10px">The Keystone Team · Keystone, ${e(addr)}<br>We found your business email on your website and thought this could help ${e(fv(rec, 'Company') || 'you')}. Not interested? <a href="${e(url)}" style="color:#6b7280">Unsubscribe</a> and we will never email you again.</p>`,
+    text: `\n\n--\nThe Keystone Team · ${who} · ${addr}\nWe found your business email on your website and thought this could help ${fv(rec, 'Company') || 'you'}. Not interested? Unsubscribe here and we will never email you again: ${url}`,
+    html: `<p style="font-size:12px;color:#6b7280;margin-top:24px;border-top:1px solid #e5e7eb;padding-top:10px">The Keystone Team · ${e(who)} · ${e(addr)}<br>We found your business email on your website and thought this could help ${e(fv(rec, 'Company') || 'you')}. Not interested? <a href="${e(url)}" style="color:#6b7280">Unsubscribe</a> and we will never email you again.</p>`,
     headers: { 'List-Unsubscribe': `<${url}>` },
   };
 }

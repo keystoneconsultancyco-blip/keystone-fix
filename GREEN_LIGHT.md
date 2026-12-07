@@ -71,7 +71,7 @@ Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to s
 | 8 | S2 Stripe account for live | Stripe | 20 min | Yes |
 | 9 | T1 TPS/CTPS screening | TPS website | 10 min | Before your first cold call |
 | 10 | L1 Solicitor checks the agreement | Solicitor | (their time) | Before the first Won |
-| 10b | L2 Footer "Ltd" wording | Website | 1 min | Yes |
+| 10b | L2 Footer "Ltd" wording | Website | 1 min | ✅ **Done 7 Dec** |
 | 11 | S3 Switch Stripe to live | Stripe + n8n | 5 min | At GREEN LIGHT |
 | 12 | N1 n8n Pro | n8n | 3 min | The day the first client signs |
 | 13 | P1 Twilio number | Twilio + n8n | 30 min + Twilio's review | **Blocked: needs your HMRC UTR** |
@@ -271,9 +271,15 @@ No real money moves in test mode.
 1. Send `docs/CLIENT_AGREEMENT.md` to a solicitor; apply their changes (or ask me to).
 2. Keystone Settings: `agreement_approved` = `yes`, and fill `keystone_xero_tenant_id` (so the setup invoice comes from Keystone's own Xero).
 
-#### L2. Website footer says "KEYSTONE FINANCE OPS LTD" (decision, ~1 min)
-**Why:** You trade as a sole trader. Using "Ltd" when you're not a limited company is not allowed under UK company law, and cold emails rely on being accurate about who you are.
-1. Tell me which wording you want, e.g. `KEYSTONE` or `Keystone Consultancy, Bilal Khan (sole trader)`. I change the footer on `index.html`, `privacy.html` and the other pages.
+#### L2. Sole-trader wording (was "KEYSTONE FINANCE OPS LTD")
+> ✅ **Done 7 Dec 2026.** Your wording **"Keystone Consultancy – Bilal Khan, trading as Keystone"** is now used:
+> - **website footer:** index, services, privacy, book-audit and audit-booked pages;
+> - **cold email footer:** `lib/coldoutreach.js`; can be overridden with Keystone Settings `trading_name`;
+> - **nurture email footer:** `lib/nurture.js`;
+> - the old website copies in this repo.
+>
+> Already correct: the privacy page ("run by Bilal Latif Khan, a sole trader") and the client agreement ("Bilal Latif Khan, trading as Keystone, a sole trader"). Sender names (Keystone Accounts / Operations / Team, Bilal Khan | Keystone) have no "Ltd". "Ltd" now appears only in client and demo company names.
+> **Still to check in Stripe:** the account's public business name and statement descriptor (S2). It must not say Ltd.
 
 ### Already done (5 Dec, no input needed)
 - Receiving domain `reply.keystoneconsultancyuk.co.uk` created in Resend (receiving only). It becomes active with R1's last TXT row and the `reply` MX row.

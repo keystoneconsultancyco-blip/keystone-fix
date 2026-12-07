@@ -154,3 +154,10 @@ test('Outreach agent: Companies House gate in the draft list, footer + team send
   const h = o.nodes.find((n) => n.name === 'Handle job').parameters.jsCode;
   assert.match(h, /sender: 'team'/); assert.match(h, /buildEmail/); assert.match(h, /business_address/);
 });
+
+test('cold email footer names the sole trader (never Ltd), shows the address and an unsubscribe link', () => {
+  const f = Co.footer({ id: 'recPros0000000001', fields: { Company: 'Acme 1 Ltd' } }, { business_address: '1 Test Street, Slough SL1 1AA' }, 'tok');
+  assert.match(f.text, /The Keystone Team · Keystone Consultancy – Bilal Khan, trading as Keystone · 1 Test Street, Slough SL1 1AA/);
+  assert.match(f.html, /trading as Keystone/); assert.match(f.text, /ks-unsubscribe\?p=recPros0000000001/);
+  assert.doesNotMatch(f.text.split('\n').slice(0, 4).join(' ').replace('Acme 1 Ltd', ''), /\bLtd\b|Limited/);
+});

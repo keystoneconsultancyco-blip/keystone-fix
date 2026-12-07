@@ -30,7 +30,7 @@ Everything you need to do is in **GREEN_LIGHT.md → Launch inputs**, in the qui
   - **S2 and S3** to go live.
   - **L1:** a solicitor checks the agreement before your first Won.
 - **Phone booking and SMS:** P1, blocked until your **HMRC UTR** arrives.
-- **Footer wording:** L2. The website says "KEYSTONE FINANCE OPS LTD", but you're a sole trader. Tell me the wording to use.
+- **Footer wording:** ✅ done 7 Dec. The website and email footers now say "Keystone Consultancy – Bilal Khan, trading as Keystone".
 
 ## Things to know
 - **n8n plan:** with no clients, Keystone uses about 1,190 executions a month (Starter allows 2,500). One client takes it to about 3,150, so upgrade to Pro the day the first client signs (N1).

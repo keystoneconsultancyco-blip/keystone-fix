@@ -109,10 +109,10 @@ function emailParts({ subject, body, vars, ctaUrl, pixelUrl, unsubUrl, proof }) 
 ${paras.map((p) => (p === proof.text && proof.html ? proof.html : `<p style="margin:0 0 14px">${e(p).replace(/\n/g, '<br>')}</p>`)).join('\n')}
 <p style="margin:22px 0"><a href="${e(ctaUrl)}" style="display:inline-block;background:#C9A961;color:#0B0D0F;padding:13px 22px;text-decoration:none;font-weight:bold;border-radius:4px">Book my audit</a></p>
 <p style="font-size:11px;color:#777;margin-top:28px">${e(SOURCES_TEXT)}</p>
-<p style="font-size:11px;color:#777">You are getting this because you asked for an estimate on the Keystone website and ticked to hear from us. We can see when an email is opened or a link is clicked, to improve what we send. <a href="${e(unsubUrl)}" style="color:#777">Unsubscribe</a> at any time. Keystone, Slough, United Kingdom.</p>
+<p style="font-size:11px;color:#777">You are getting this because you asked for an estimate on the Keystone website and ticked to hear from us. We can see when an email is opened or a link is clicked, to improve what we send. <a href="${e(unsubUrl)}" style="color:#777">Unsubscribe</a> at any time. Keystone Consultancy – Bilal Khan, trading as Keystone, Slough, United Kingdom.</p>
 <img src="${e(pixelUrl)}" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">
 </div>`;
-  const plain = text + '\n\nBook my audit: ' + ctaUrl + '\n\n' + SOURCES_TEXT + '\n\nUnsubscribe: ' + unsubUrl + '\nKeystone, Slough, United Kingdom';
+  const plain = text + '\n\nBook my audit: ' + ctaUrl + '\n\n' + SOURCES_TEXT + '\n\nUnsubscribe: ' + unsubUrl + '\nKeystone Consultancy – Bilal Khan, trading as Keystone, Slough, United Kingdom';
   return { subject: subj, html, text: plain };
 }
 
