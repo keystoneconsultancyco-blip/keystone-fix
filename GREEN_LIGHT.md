@@ -279,6 +279,7 @@ No real money moves in test mode.
 > - the old website copies in this repo.
 >
 > Already correct: the privacy page ("run by Bilal Latif Khan, a sole trader") and the client agreement ("Bilal Latif Khan, trading as Keystone, a sole trader"). Sender names (Keystone Accounts / Operations / Team, Bilal Khan | Keystone) have no "Ltd". "Ltd" now appears only in client and demo company names.
+> Checked live on 7 Dec: all 5 pages show the new footer; it fits a phone screen; the calculator and booking page are still paused.
 > **Still to check in Stripe:** the account's public business name and statement descriptor (S2). It must not say Ltd.
 
 ### Already done (5 Dec, no input needed)

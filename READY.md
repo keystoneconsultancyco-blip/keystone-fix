@@ -37,3 +37,4 @@ Everything you need to do is in **GREEN_LIGHT.md → Launch inputs**, in the qui
 - **Old Stripe link:** your link `buy.stripe.com/eVqdRa…` charges £100 straight away and skips the new booking flow. Archive it unless something else uses it (S3, step 6).
 - **SMS alerts:** they stay off (`sms_alerts` = off) until the Twilio number is connected and your mobile is in `alert_sms_to`; then they switch on by themselves.
 - **Workflow exports:** every workflow I created or changed is exported as JSON in `n8n/workflows/`.
+- **Website publishing hiccup (found 7 Dec):** GitHub's "Deploy to GitHub Pages" step failed on the 5 Dec and 7 Dec pushes (GitHub couldn't find its own upload), so the booking page and new footer weren't live. A re-run fixed it; all pages checked live on 7 Dec. If the site ever doesn't update: GitHub → keystone-website-v3 → Actions → the failed run → **Re-run jobs**.
