@@ -109,7 +109,7 @@ About **1 h 30 min** of your time for items 1–9.
 4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
 
 #### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (ImprovMX, ~10 min)
-> **Status 7 Dec 2026:** ImprovMX set up (aliases and catch-all, below). Waiting for the Namecheap MX/SPF swap, then the 4-address test (I send one email to each; you confirm they arrive).
+> **Status 7 Dec 2026 (late):** ImprovMX set up. The MX/SPF swap is **live**: checked from public DNS, all 12 R1/R2 checks pass (mx1/mx2.improvmx.com, one SPF on `@`, no old eforward rows), and both Resend domains are still **verified**. Left: the 4-address test after you say **"MX swapped"**.
 
 **Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
 **Route used: ImprovMX (free), https://improvmx.com.** Namecheap's own forwarding (Domain → Redirect Email) is **not used**: it only works when Mail Settings is "Email Forwarding", and R1 needs **Custom MX** for the `send` and `reply` rows, so Namecheap shows "Your domain is using other email service" and blocks it.
