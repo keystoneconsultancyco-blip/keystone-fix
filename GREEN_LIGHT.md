@@ -61,7 +61,7 @@ Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to s
 
 | # | Item | Site | Time | Can do now? |
 |---|---|---|---|---|
-| 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | Yes |
+| 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | ✅ **Done 7 Dec**: both domains verified in Resend |
 | 2 | R2 Email forwarding | Namecheap | 5 min | Yes |
 | 3 | R3 Rotate the Resend key | Resend + n8n | 5 min | Yes |
 | 4 | C1 Companies House key | Companies House + n8n | 10 min | Yes |
@@ -81,6 +81,8 @@ About **1 h 30 min** of your time for items 1–9.
 ### — Namecheap —
 
 #### R1. DNS records for email (Namecheap, ~15 min)
+> ✅ **Done 7 Dec 2026.** All records checked from public DNS; Resend shows `keystoneconsultancyuk.co.uk` and `reply.keystoneconsultancyuk.co.uk` as **verified**. KS Switch-On records this in Keystone Settings at GREEN LIGHT.
+
 **Why:** Resend can't send from keystoneconsultancyuk.co.uk, and can't receive replies, until these exist. On 5 Dec the main domain showed **failed** (no records found).
 **Where:** https://ap.www.namecheap.com/domains/list → **Manage** next to keystoneconsultancyuk.co.uk → **Advanced DNS**.
 1. **Host Records** → Add New Record, then type the host exactly as shown (Namecheap adds the domain itself):
