@@ -82,8 +82,9 @@ function unsubUrl(rec, token) { return `${BASE}/ks-unsubscribe?p=${encodeURIComp
 // Who sends cold emails, as a sole trader (never "Ltd"). Keystone Settings > trading_name can override it.
 const TRADING_NAME = 'Keystone Consultancy – Bilal Khan, trading as Keystone';
 function footer(rec, S, token) {
-  const addr = S.business_address || '';
   const who = S.trading_name || TRADING_NAME;
+  // The name is already in the footer, so a leading "Keystone, " in business_address isn't repeated.
+  const addr = String(S.business_address || '').replace(/^\s*keystone\s*,\s*/i, '');
   const url = unsubUrl(rec, token);
   return {
     text: `\n\n--\nThe Keystone Team · ${who} · ${addr}\nWe found your business email on your website and thought this could help ${fv(rec, 'Company') || 'you'}. Not interested? Unsubscribe here and we will never email you again: ${url}`,

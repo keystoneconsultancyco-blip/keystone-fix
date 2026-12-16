@@ -167,3 +167,8 @@ test('Companies House name match ignores bracketed trading names on either side'
   assert.equal(Co.normName('Sandford Freight (U.K.) Limited'), Co.normName('SANDFORD FREIGHT (U.K.) LIMITED'));
   assert.notEqual(Co.normName('AB HomeFix Ltd'), Co.normName('0800 HomeFix Ltd'));
 });
+
+test('footer does not repeat "Keystone" when business_address starts with it', () => {
+  const f = Co.footer({ id: 'recPros0000000001', fields: { Company: 'Acme Ltd' } }, { business_address: 'Keystone, 52 Pearl Gardens, Slough SL1 2YT' }, 't');
+  assert.match(f.text, /trading as Keystone · 52 Pearl Gardens, Slough SL1 2YT\n/);
+});
