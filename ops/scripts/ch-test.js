@@ -29,6 +29,6 @@ const api = async (method, p, body) => { const r = await fetch(N8N + '/api/v1' +
     const res = Array.isArray(out) ? out[0] : out;
     const b = (res && res.body) || {};
     if (res && res.statusCode === 200 && b.company_name) console.log(`PASS: ${b.company_name} (${b.company_number}), type ${b.type}, status ${b.company_status}`);
-    else { console.log(`FAIL: Companies House answered ${res && res.statusCode}${res && res.statusCode === 401 ? ' (wrong key, or the key was pasted as the password instead of the username)' : ''}`); process.exitCode = 1; }
+    else { console.log(`FAIL: Companies House answered ${res && res.statusCode}${res && res.statusCode === 401 ? ' (wrong key, or the key was pasted as the password instead of the username)' : ''}`); console.log('  Companies House said:', JSON.stringify(b).slice(0, 300)); process.exitCode = 1; }
   } finally { await api('POST', `/workflows/${id}/deactivate`); await api('DELETE', `/workflows/${id}`); }
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

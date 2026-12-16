@@ -20,7 +20,8 @@ const CORPORATE_TYPES = ['ltd', 'plc', 'llp', 'private-unlimited', 'private-unli
 
 const fv = (r, k) => ((r && r.fields) || {})[k];
 const sel = (v) => (v && v.name) || v || '';
-const normName = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(limited|ltd|llp|plc|the|uk|co|company)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+// Brackets are dropped on both sides: "Bucks Osteopathy Limited (t/a Bucks Osteopathy & Physio)", "Sandford Freight (U.K.) Limited".
+const normName = (s) => String(s || '').toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/&/g, ' and ').replace(/\b(limited|ltd|llp|plc|the|uk|co|company)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 
 // ---------- Companies House ----------
 function chRequest(rec) {

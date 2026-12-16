@@ -14,7 +14,7 @@ All commands run from `keystone-fix/ops`.
 | # | Item | Then say | Why it blocks launch |
 |---|---|---|---|
 | 1 | ✅ **R3 done 16 Dec**: new key 'Keystone n8n (Dec 2026)' (account khan.bilalbk408, Full access) is in n8n "Header Auth account 2"; email test **PASS**; my own checks moved to the same key. Delete the old keys `keystone n8n` (8 Nov, exposed) and `claude code` (9 Nov, my old check key), plus the wrong-account key in the other Resend account. | **"key in n8n"** ✓ | every Keystone email goes through Resend |
-| 2 | **C1** Companies House key → n8n "Keystone Companies House" | **"CH key added"** | cold outreach only emails companies it has checked; without it, nothing is marked "Cold email OK" |
+| 2 | **C1** Companies House key → n8n "Keystone Companies House". **16 Dec: credential exists and KS Cold Outreach is linked to it (redeployed, OFF), but the test FAILED**: Companies House says *"Invalid Authorization header"*, so the saved key isn't one it accepts. Fix: on developer.company-information.service.gov.uk → Your applications → Keystone outreach, check the app is **Live** and the key type is **REST**, copy the key again (no spaces), and paste it as the credential's **User** (password empty). The simulated check on 3 real prospects passes (0800 HomeFix, Unbloc Drainage, Bucks Osteopathy → Cold email OK). | **"CH key fixed"** | cold outreach only emails companies it has checked |
 | 3 | **C2** `business_address` in Keystone Settings | **"address in"** | no cold email sends while it's empty (legal requirement) |
 
 - **Done already:** R1 DNS, both Resend domains verified, R2 forwarding (4/4 tested 7 Dec, confirmed in the gmail 16 Dec), L2 footer, alerts and notices to keystoneconsultancy.co@gmail.com (16 Dec).

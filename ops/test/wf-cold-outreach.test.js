@@ -161,3 +161,9 @@ test('cold email footer names the sole trader (never Ltd), shows the address and
   assert.match(f.html, /trading as Keystone/); assert.match(f.text, /ks-unsubscribe\?p=recPros0000000001/);
   assert.doesNotMatch(f.text.split('\n').slice(0, 4).join(' ').replace('Acme 1 Ltd', ''), /\bLtd\b|Limited/);
 });
+
+test('Companies House name match ignores bracketed trading names on either side', () => {
+  assert.equal(Co.normName('Bucks Osteopathy Limited (t/a Bucks Osteopathy & Physio)'), Co.normName('BUCKS OSTEOPATHY LIMITED'));
+  assert.equal(Co.normName('Sandford Freight (U.K.) Limited'), Co.normName('SANDFORD FREIGHT (U.K.) LIMITED'));
+  assert.notEqual(Co.normName('AB HomeFix Ltd'), Co.normName('0800 HomeFix Ltd'));
+});
