@@ -13,7 +13,7 @@ const iso = (ms) => new Date(ms).toISOString();
 // London time slots N days ahead at 10:00 / 14:00 (written the way Bilal would type them)
 const slotLine = (days, hh) => { const d = new Date(NOW + days * DAY); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')} ${hh}:00`; };
 
-const SETTINGS = { agent_run_token: 'tok', audit_hook_token: 'hook', audit_payment_link_id: 'plink_audit', alert_email: 'khan.bilalbk408@gmail.com', sending_domain: 'keystoneconsultancyuk.co.uk', domain_status: 'Verified',
+const SETTINGS = { agent_run_token: 'tok', audit_hook_token: 'hook', audit_payment_link_id: 'plink_audit', alert_email: 'keystoneconsultancy.co@gmail.com', sending_domain: 'keystoneconsultancyuk.co.uk', domain_status: 'Verified',
   sending_address: 'bilal.khan', client_contact_email: 'bilal.khan@keystoneconsultancyuk.co.uk', email_from: 'Bilal Khan | Keystone <bilal.khan@keystoneconsultancyuk.co.uk>', keystone_xero_tenant_id: 'tenant-1', agreement_approved: 'yes' };
 const settingsRecs = (extra = {}) => Object.entries({ ...SETTINGS, ...extra }).map(([k, v]) => ({ id: 'r' + k, fields: { Setting: k, Value: v } }));
 const rec = (fields) => ({ id: 'recAudit000000001', fields: { 'Business name': 'Acme Plumbing Ltd', 'Contact name': 'Sam Jones', 'Contact email': 'sam@acme-plumbing.co.uk', 'Client token': 'clienttoken123', 'Revenue band': '£1M–£3M', ...fields } });

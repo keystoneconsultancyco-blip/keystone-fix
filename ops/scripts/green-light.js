@@ -14,20 +14,25 @@ const N8N = 'https://keystoneconsultancy.app.n8n.cloud';
 const BEFORE = path.join(__dirname, '../../n8n/backups/2026-11-11-pause/_active_before_pause.json');
 
 // Built during the pause (never active before it), switched on at GREEN LIGHT too.
-const NEW_SINCE_PAUSE = ['KS Audit Flow', 'KS Cold Outreach'];
+const NEW_SINCE_PAUSE = ['KS Cold Outreach'];
+// Held back at the 17 Dec launch (Bilal's decision 16 Dec): the £100 audit booking stays off until S1-S3 are done.
+// To add it later: put it back in STAGES.ops and NEW_SINCE_PAUSE, and set BOOK_PAUSED = false on the website.
+const HELD_BACK = ['KS Audit Flow'];
 // Renamed since the pause (same workflow id): new name -> name in _active_before_pause.json.
 const RENAMED = { 'Keystone – Error Alerts': 'KS Ops - Failure Alerts' };
 const beforeName = (n) => Object.keys(RENAMED).find((k) => RENAMED[k] === n) || n;
 const STAGES = {
   // 1. Alerts first, so anything that breaks later is reported.
-  alerts: ['KS Ops - Notify', 'Keystone – Error Alerts'],
+  // Switch-On comes first too: its check marks the (already verified) email domain as Verified in Keystone Settings,
+  // so alerts and notices go from the Keystone domain to keystoneconsultancy.co@gmail.com from the start.
+  alerts: ['KS Ops - Notify', 'Keystone – Error Alerts', 'KS Switch-On'],
   // 2. Client services (sub-workflows before the workflows that call them).
   core: ['[Stock] Invoice Automation - Client Config', '[Stock] Phone Booking - Client Config',
     '[Stock] Invoice Automation', '[Stock] Invoice Automation - Sheet Poller', '[Stock] Monthly Reporting',
     '[Stock] Phone Booking - 1. Inbound IVR', '[Stock] Phone Booking - 2. Vapi Tools', '[Stock] Phone Booking - 3. Post-Call Actions',
     'KS Quote Calculator', 'KS Audit Agent', 'KS Weekly Money + Dashboard'],
   // 3. Keystone's own operations (website backend, tracking, approvals, budget, switch-on, Jarvis feed).
-  ops: ['KS Ops Manager', 'KS AI Budget', 'KS Switch-On', 'KS Website Calculator', 'KS Nurture Tracking', 'KS Jarvis Feed', 'KS Agent Switch', 'KS Audit Flow'],
+  ops: ['KS Ops Manager', 'KS AI Budget', 'KS Website Calculator', 'KS Nurture Tracking', 'KS Jarvis Feed', 'KS Agent Switch'],
   // 4. Agents last.
   agents: ['KS Agent - Ops Monitor', 'KS Agent - Chief of Staff', 'KS Agent - Client Hunter', 'KS Agent - Outreach', 'KS Agent - Sales Prep', 'KS Agent - Nurture', 'KS Cold Outreach'],
 };
@@ -84,6 +89,11 @@ const TESTS = {
     console.log('Test: the alert path is on. (A forced-failure test would need a temporary workflow; skipped to save executions.)');
     const all = await workflows();
     for (const n of STAGES.alerts) console.log('  ', n, (all.find((w) => w.name === n) || {}).active ? 'active' : 'NOT ACTIVE');
+    const s = await hook('ks-switch-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: S.agent_run_token }) });
+    console.log('Test: Switch-On check ->', s.status, s.status < 300 ? 'OK' : 'PROBLEM');
+    await new Promise((r) => setTimeout(r, 15000));
+    const S2 = await settings();
+    console.log('  domain_status =', S2.domain_status, S2.domain_status === 'Verified' ? 'OK (emails now come from the Keystone domain)' : 'PROBLEM: stop and check Resend');
   },
   async core(S) {
     const e0 = (await latestExec()).id;
@@ -101,8 +111,6 @@ const TESTS = {
     console.log('Test: email open pixel ->', px.status, px.status === 200 ? 'OK' : 'PROBLEM');
     const c = await hook('ks-calc-start', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ website: 'honeypot-test' }) });
     console.log('Test: website calculator (bot test: stores and sends nothing) ->', c.status, c.status === 200 ? 'OK' : 'PROBLEM');
-    const s = await hook('ks-switch-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: S.agent_run_token }) });
-    console.log('Test: Switch-On check ->', s.status, s.status < 300 ? 'OK (it also re-checks the email domain with Resend)' : 'PROBLEM');
   },
   async agents(S) {
     const e0 = (await latestExec()).id;
@@ -148,10 +156,10 @@ async function status() {
   }
   if (stage === 'check') {
     const hasRealInvoicing = await realInvoicingClients();
-    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => beforeName(w.name)).concat(NEW_SINCE_PAUSE).filter((nm) => nm !== '[Stock] Invoice Automation - Sheet Poller' || hasRealInvoicing);
+    const before = JSON.parse(fs.readFileSync(BEFORE, 'utf8')).filter((w) => w.active).map((w) => beforeName(w.name)).concat(NEW_SINCE_PAUSE).filter((nm) => !HELD_BACK.includes(nm)).filter((nm) => nm !== '[Stock] Invoice Automation - Sheet Poller' || hasRealInvoicing);
     const on = new Set((await workflows()).filter((w) => w.active).map((w) => w.name));
     const missing = before.filter((n) => !on.has(n));
-    console.log(`Active now: ${on.size}. Active before the pause: ${before.length}. Missing: ${missing.length ? missing.join(', ') : 'none'}`);
+    console.log(`Active now: ${on.size}. Expected: ${before.length}. Missing: ${missing.length ? missing.join(', ') : 'none'}. Held back on purpose: ${HELD_BACK.join(', ')} (${HELD_BACK.filter((n) => on.has(n)).length ? 'ON - switch it off!' : 'off'})`);
     if (!missing.length) { await setSetting('system_status', 'LIVE'); console.log('system_status set to LIVE.'); }
     return;
   }

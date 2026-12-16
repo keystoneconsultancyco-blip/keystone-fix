@@ -61,7 +61,7 @@ test('manual quote needs the token and is sent straight to the customer (demo ->
   const x = m();
   const r = await simulate(wf, { start: 'Quote request', items: [{ body: { clientId: 'KS-DEMO-01', source: 'manual', token: DEMO_A['Dashboard token'], service: 'Boiler service', customer: { name: 'B', email: 'real.customer@example.com' } } }], mocks: x.mocks });
   assert.equal(JSON.parse(r.responses[0].body).status, 'Sent to customer');
-  assert.deepEqual(x.writes.find((w) => w.url === 'https://api.resend.com/emails').body.to, ['khan.bilalbk408@gmail.com']);
+  assert.deepEqual(x.writes.find((w) => w.url === 'https://api.resend.com/emails').body.to, ['keystoneconsultancy.co@gmail.com']);
 });
 
 test('form page renders client services and hides manual-only fields; bad client -> 404', async () => {

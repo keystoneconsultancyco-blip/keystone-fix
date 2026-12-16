@@ -9,7 +9,7 @@ const TPL = require('../config/nurture-templates.json');
 const all = build({ write: false }).workflows;
 const wf = all['KS Agent - Nurture'];
 const tr = all['KS Nurture Tracking'];
-const ME = 'khan.bilalbk408@gmail.com';
+const ME = 'keystoneconsultancy.co@gmail.com';
 const DAY = 864e5;
 const T = AT.tables;
 

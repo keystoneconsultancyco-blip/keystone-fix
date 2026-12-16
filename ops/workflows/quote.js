@@ -125,7 +125,7 @@ return $input.all().map((it) => {
   else if (priced && pricedBy === 'rules') message = 'Your estimate is £' + q.total.toFixed(2) + (q.pricesIncludeVat ? ' including VAT' : ' (£' + q.subtotal.toFixed(2) + ' + VAT)') + '. We will email your confirmed quote shortly.';
   else if (priced) message = 'Thanks. This job needs a quick check by our team. Our rough estimate is £' + q.total.toFixed(2) + ' including VAT, and we will confirm by email.';
   else message = 'Thanks. We need a few more details to price this, and the team will be in touch.';
-  const approverIsBilal = approver.includes(Lg.OPS_EMAIL);
+  const approverIsBilal = approver.includes(Lg.OPS_EMAIL) || approver.includes(Lg.RESEND_OWNER);
   const notice = (status === 'Draft - awaiting client approval' && approverIsBilal && q.customerEmail)
     ? { kind: 'quote_approval', clientId: client.clientId, clientName: client.clientName, audience: 'bilal', text: 'Quote ' + ref + ' for ' + (q.customerName || 'a customer') + ': ' + (q.service || q.description) + ', £' + q.total.toFixed(2) + ' inc VAT' + (q.belowMarginFloor ? ' (BELOW MARGIN ' + q.marginPct + '%)' : '') + '. Send it to the customer?', approval: { type: 'quote_send', ref, summary: 'Send quote ' + ref + ' (£' + q.total.toFixed(2) + ') to ' + (q.customerName || q.customerEmail), action: { approveUrl } } }
     : (status === 'Needs more info' ? { kind: 'info', clientId: client.clientId, clientName: client.clientName, audience: 'bilal', text: 'Quote request ' + ref + ' (' + source + ') needs details: ' + (q.description || '') } : null);

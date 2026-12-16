@@ -3,16 +3,16 @@
 // Use after rotating the Resend key (GREEN_LIGHT.md): it proves the NEW key in n8n can send.
 //   NODE_USE_ENV_PROXY=1 node --no-warnings scripts/email-test.js [to] [from]
 // It creates a temporary workflow, switches it on, calls it once, switches it off and deletes it.
-// Default: to = the Resend account inbox, from = Resend's test sender (works before the domain is verified).
-// After verification:  scripts/email-test.js bilal.khan@keystoneconsultancyuk.co.uk "The Keystone Team <team@keystoneconsultancyuk.co.uk>"
+// Default: to = keystoneconsultancy.co@gmail.com, from = Keystone Operations on the verified domain (verified 7 Dec).
+// Before verification it only worked with: scripts/email-test.js <Resend account inbox> "Keystone <onboarding@resend.dev>"
 const n = require('./n8n');
 const { n8nKey } = require('./secrets');
 const N8N = 'https://keystoneconsultancy.app.n8n.cloud';
 const api = async (method, p, body) => { const r = await fetch(N8N + '/api/v1' + p, { method, headers: { 'X-N8N-API-KEY': n8nKey(), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, body: await r.json().catch(() => ({})) }; };
 
 (async () => {
-  const to = process.argv[2] || 'khan.bilalbk408@gmail.com';
-  const from = process.argv[3] || 'Keystone <onboarding@resend.dev>';
+  const to = process.argv[2] || 'keystoneconsultancy.co@gmail.com';
+  const from = process.argv[3] || 'Keystone Operations <operations@keystoneconsultancyuk.co.uk>'; // domain verified 7 Dec
   const path = 'ks-test-email-' + Math.random().toString(36).slice(2, 10);
   const wf = n.workflow('KS Test - Resend key check', [
     n.webhook('Run', path, { respond: 'lastNode' }),

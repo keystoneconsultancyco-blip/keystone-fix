@@ -43,7 +43,7 @@ const writes = [];
 // bilal.khan@ once the domain is verified; before that Resend only delivers to its account owner (Lg.OPS_EMAIL).
 const verified = S.domain_status === 'Verified' && !!S.sending_domain;
 const wanted = (S.error_alert_to || 'bilal.khan@keystoneconsultancyuk.co.uk').split(',').map((x) => x.trim()).filter(Boolean);
-const to = verified ? wanted : [Lg.OPS_EMAIL];
+const to = verified ? wanted : [Lg.RESEND_OWNER];
 const note = verified ? '' : '\\n\\n(Sent to the Resend account inbox because keystoneconsultancyuk.co.uk is not verified in Resend yet; it will go to ' + wanted.join(', ') + ' once it is.)';
 if (t.sendEmail) writes.push(R.write.email(R.email({ sender: 'operations', from: R.EMAIL_FROM, to, subject: a.subject + (t.repeats ? ' (+' + t.repeats + ' repeats in the last 15 min)' : ''), html: a.html + (note ? '<p style="font-size:12px;color:#666">' + Lg.escapeHtml(note.trim()) + '</p>' : ''), text: a.text + note })));
 const smsOn = S.sms_alerts === 'on' && !!S.alert_sms_to && !!S.twilio_from;

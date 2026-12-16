@@ -46,6 +46,6 @@ return { json: { writes: W, notice } };`, { libs: L, mode: 'runOnceForEachItem' 
   // emails must not fail the run; demo customer emails go to the test inbox
   for (const nm of ['Email Customer Confirmation', 'Email Business Notification', 'Email Business - Manager Transfer Alert', 'Log Call To CallLog']) H.node(w, nm).onError = 'continueRegularOutput';
   const ec = H.node(w, 'Email Customer Confirmation').parameters;
-  ec.jsonBody = ec.jsonBody.replace("to: [$('Extract Call Summary').item.json.customerEmail]", "to: [$json.isDemo ? 'khan.bilalbk408@gmail.com' : $('Extract Call Summary').item.json.customerEmail]");
+  ec.jsonBody = ec.jsonBody.replace("to: [$('Extract Call Summary').item.json.customerEmail]", "to: [$json.isDemo ? 'keystoneconsultancy.co@gmail.com' : $('Extract Call Summary').item.json.customerEmail]");
   if (!ec.jsonBody.includes('$json.isDemo')) throw new Error('customer email recipient not rewritten');
 };

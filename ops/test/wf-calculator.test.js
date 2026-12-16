@@ -6,7 +6,7 @@ const { simulate } = require('../scripts/simulate');
 const C = require('../lib/calc');
 const P = require('../lib/pricing');
 const wf = build({ write: false }).workflows['KS Website Calculator'];
-const ME = 'khan.bilalbk408@gmail.com';
+const ME = 'keystoneconsultancy.co@gmail.com';
 
 function settings(extra = {}) {
   return Object.entries({ agent_run_token: 'salt', email_from: 'Keystone <onboarding@resend.dev>', domain_status: '', website_calculator: 'auto', ...extra }).map(([k, v]) => ({ id: 'r' + k, fields: { Setting: k, Value: v } }));

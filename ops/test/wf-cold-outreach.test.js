@@ -11,7 +11,7 @@ const T = AT.tables;
 const MON_AM = new Date('2026-11-16T09:40:00Z'); // Monday 09:40 London
 const TUE_PM = new Date('2026-11-17T13:40:00Z');
 
-const SET = { agent_run_token: 'tok', alert_email: 'khan.bilalbk408@gmail.com', sending_domain: 'keystoneconsultancyuk.co.uk', domain_status: 'Verified', email_from: 'Bilal Khan | Keystone <bilal.khan@keystoneconsultancyuk.co.uk>',
+const SET = { agent_run_token: 'tok', alert_email: 'keystoneconsultancy.co@gmail.com', sending_domain: 'keystoneconsultancyuk.co.uk', domain_status: 'Verified', email_from: 'Bilal Khan | Keystone <bilal.khan@keystoneconsultancyuk.co.uk>',
   business_address: '1 High Street, Slough SL1 1AA', cold_outreach: 'on', cold_outreach_start: '2026-11-16', cold_summary_week: '2026-11-16' };
 const sRecs = (x = {}) => Object.entries({ ...SET, ...x }).map(([k, v]) => ({ id: 'r' + k, fields: { Setting: k, Value: v } }));
 const pros = (i, over = {}) => ({ id: 'recPros0000000' + String(i).padStart(3, '0'), fields: { Company: 'Acme ' + i + ' Ltd', Email: `owner@acme${i}.co.uk`, Potential: 'High potential', 'Cold email OK': 'Yes', 'Audit offer': '£100', Industry: 'Plumbing', 'What they do': 'Plumbing and heating', ...over } });
@@ -100,7 +100,7 @@ test('Monday: weekly summary to Bilal', async () => {
   const x = mocks({ S: { cold_summary_week: '2026-11-09' }, week, approvedSent: 20 });
   await simulate(wf, { start: 'Weekdays 09:40 and 13:40', items: [{}], mocks: x.m, now: MON_AM });
   const s = emails(x).find((e) => /weekly summary/.test(e.subject));
-  assert.ok(s); assert.deepEqual(s.to, ['khan.bilalbk408@gmail.com']); assert.match(s.text, /interested 1/); assert.match(s.text, /Acme: Yes please/);
+  assert.ok(s); assert.deepEqual(s.to, ['keystoneconsultancy.co@gmail.com']); assert.match(s.text, /interested 1/); assert.match(s.text, /Acme: Yes please/);
 });
 
 function replyMocks(cls, prospect = pros(1, { 'Email subject': 'A quick idea', 'Email draft': 'Hi...' })) {

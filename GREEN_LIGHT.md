@@ -6,6 +6,25 @@ Order: **alerts → core services → operations → agents → outside n8n**. E
 
 All commands run from `keystone-fix/ops`.
 
+## 🚀 LAUNCH 17 DEC 2026: without the £100 audit booking (Bilal's decision, 16 Dec)
+- **Held back:** **KS Audit Flow** stays **OFF** and the website booking page stays paused (`BOOK_PAUSED = true`). `scripts/green-light.js` skips it and doesn't count it as missing. S1, S2, S3 and A1 move to later.
+- **Until then audits are booked by email:** the paused booking page and the nurture "Book my audit" button both point people to bilal.khan@ (forwards to keystoneconsultancy.co@gmail.com). Don't send `audit_payment_link` or `audit_free_link` to anyone yet.
+- **Must be done before GREEN LIGHT (Claude in Chrome + Bilal, 16 Dec):**
+
+| # | Item | Then say | Why it blocks launch |
+|---|---|---|---|
+| 1 | **R3** new Resend key in n8n "Header Auth account 2" | **"key in n8n"** | every Keystone email goes through Resend; the old key was exposed |
+| 2 | **C1** Companies House key → n8n "Keystone Companies House" | **"CH key added"** | cold outreach only emails companies it has checked; without it, nothing is marked "Cold email OK" |
+| 3 | **C2** `business_address` in Keystone Settings | **"address in"** | no cold email sends while it's empty (legal requirement) |
+
+- **Done already:** R1 DNS, both Resend domains verified, R2 forwarding (4/4 tested 7 Dec, confirmed in the gmail 16 Dec), L2 footer, alerts and notices to keystoneconsultancy.co@gmail.com (16 Dec).
+- **Not launch blockers:**
+  - **T1** (TPS screening): before your first cold *call*.
+  - **L1** (solicitor): before your first Won.
+  - **N1** (n8n Pro): the day the first client signs.
+  - **P1** (Twilio): waits for your UTR.
+- **n8n executions:** about 8 used in December (all test runs on 5 Dec), so about 2,492 of 2,500 are left. n8n has cleared its execution history, so check the exact number at n8n → Settings → Usage. The GREEN LIGHT procedure uses about 10.
+
 ## What was paused (for reference)
 - **n8n:** all 26 active workflows switched off. Full backups and the list of which were on are in `n8n/backups/2026-11-11-pause/` (`_active_before_pause.json`). 12 workflows were already off (tests, helpers, and agents waiting for client thresholds); they stay off.
 - **Claude scheduled task:** "Email Bilal the trading trial report" (one-off, was due 14 Nov 09:00) was switched off. All other Keystone scheduled tasks were already off.
@@ -43,8 +62,13 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
   Reply-To: emails to clients and prospects → bilal.khan@keystoneconsultancyuk.co.uk (cold emails → team@reply.keystoneconsultancyuk.co.uk, so replies are logged). Only emails to Bilal himself have the gmail as Reply-To; clients never see it. Editable in Keystone Settings (`sender_personal`, `sender_accounts`, `sender_operations`, `sender_team`, `client_contact_email`). A client with their own From address keeps it.
 - **Domain:** must be **verified** in Resend first (Launch inputs R1).
 
-## Step 0c: audit flow (built 15 Nov, rebuilt 5 Dec; see `docs/AUDIT_PLAYBOOK.md`)
-Before Step 3 (which switches on **KS Audit Flow**), these Launch inputs must be done: **S1** (tested in Stripe test mode), **S3** (live key + webhook), **R1/R2** (email), **A1** (Airtable automation, optional), and **L1** before the first Won.
+## Step 0c: audit flow: HELD BACK at the 17 Dec launch
+KS Audit Flow stays off and `BOOK_PAUSED` stays `true`. Do this step only when Bilal wants online audit booking. Then:
+1. Complete **S1** (Stripe test mode), **S3** (live key and webhook), and optionally **A1**.
+2. Put `'KS Audit Flow'` back into `STAGES.ops` and `NEW_SINCE_PAUSE` in `scripts/green-light.js`, and remove it from `HELD_BACK`.
+3. Set `BOOK_PAUSED = false` on the website.
+
+**L1** is needed before the first Won either way.
 
 ## Step 0d: cold outreach (built 16 Nov, `ops/lib/coldoutreach.js`)
 Needs Launch inputs **R1, R3, C1 and C2**. Receiving replies and the Resend webhook were done on 5 Dec.
@@ -56,16 +80,16 @@ Needs Launch inputs **R1, R3, C1 and C2**. Receiving replies and the Resend webh
    - Interested replies come to you as a YES/NO with a drafted answer. Every Monday you get a summary.
    - To stop at any time: `cold_outreach` = off.
 
-## ☀️ MORNING SUMMARY (8 Dec): your to-dos today, in order
+## ☀️ MORNING SUMMARY (8 Dec), now superseded by the launch box above
 Overnight: email DNS done and verified; ImprovMX forwarding live; 4 test emails delivered; website footer fixed and live. 0 n8n executions used on 7 Dec.
 
 | # | What you do | Time | Then say |
 |---|---|---|---|
-| 1 | **Check forwarding:** in keystoneconsultancy.co@gmail.com, find 4 emails titled `[KS TEST] Forwarding test: …@` (bilal.khan, accounts, operations, team). Check Spam too. Delete them after. | 2 min | **"forwarding OK"** (or tell me which are missing) |
+| 1 | ✅ (16 Dec) **Check forwarding:** in keystoneconsultancy.co@gmail.com, find 4 emails titled `[KS TEST] Forwarding test: …@` (bilal.khan, accounts, operations, team). Check Spam too. Delete them after. | 2 min | **"forwarding OK"** (or tell me which are missing) |
 | 2 | **R3: new Resend key:** steps in R3 below (create a Full-access key, put it in n8n credential "Header Auth account 2"; don't delete the old one yet). | 5 min | **"key in n8n"** |
 | 3 | **C1: Companies House key:** steps in C1 below (free; Basic Auth credential "Keystone Companies House", key as the user, empty password). | 10 min | **"CH key added"** |
 | 4 | **C2: business address:** type it on one line into Keystone Settings → `business_address` (virtual office options in C2). | 5–15 min | **"address in"** |
-| 5 | **S1: Stripe test key** (later, when you have time): steps in S1 below. | 10 min | **"Stripe test key in"** |
+| 5 | **S1: Stripe test key**: moved to after launch (audit booking held back). | 10 min | **"Stripe test key in"** |
 
 After "key in n8n" I'll open a secure form for the same key; paste it only there, never in chat. Then I'll remind you to delete the old key.
 
@@ -75,7 +99,7 @@ Grouped by site, in the quickest order. Do **R1 first**: DNS can take hours to s
 | # | Item | Site | Time | Can do now? |
 |---|---|---|---|---|
 | 1 | R1 DNS records | Namecheap | 15 min (+ up to 72 h to verify) | ✅ **Done 7 Dec**: both domains verified in Resend |
-| 2 | R2 Email forwarding | ImprovMX + Namecheap | 2 min | Set up and tested; **you check the 4 emails arrived** |
+| 2 | R2 Email forwarding | ImprovMX + Namecheap | 2 min | ✅ **Done**: 4/4 arrived (checked 16 Dec) |
 | 3 | R3 Rotate the Resend key | Resend + n8n | 5 min | Yes |
 | 4 | C1 Companies House key | Companies House + n8n | 10 min | Yes |
 | 5 | C2 Business address | Airtable (+ virtual office) | 5–15 min | Yes |
@@ -122,7 +146,7 @@ About **1 h 30 min** of your time for items 1–9.
 4. Save all changes, then tell me "DNS done". I check every record from outside, ask Resend to verify both domains, and watch until both say **verified** (usually under an hour, up to 72).
 
 #### R2. Email forwarding for bilal.khan@, accounts@, operations@, team@ (ImprovMX, ~10 min)
-> **Status 7 Dec 2026, night:** MX/SPF swap live (checked via Google and Cloudflare DNS); both Resend domains verified. **4 test emails sent** (subject `[KS TEST] Forwarding test: …@`), one each to bilal.khan@, accounts@, operations@ and team@, from operations@ via Resend (0 n8n executions). Resend shows all 4 **delivered** (accepted by ImprovMX). **Left: Bilal confirms all 4 are in keystoneconsultancy.co@gmail.com** (check Spam too), then reply **"forwarding OK"**.
+> **Status 7 Dec 2026, night:** MX/SPF swap live (checked via Google and Cloudflare DNS); both Resend domains verified. **4 test emails sent** (subject `[KS TEST] Forwarding test: …@`), one each to bilal.khan@, accounts@, operations@ and team@, from operations@ via Resend (0 n8n executions). Resend shows all 4 **delivered** (accepted by ImprovMX). **✅ 16 Dec: all 4 confirmed in the keystoneconsultancy.co@gmail.com inbox. R2 done.**
 
 **Why:** Clients reply to these addresses, and you must get those replies. Resend only sends; it doesn't store your mail.
 **Route used: ImprovMX (free), https://improvmx.com.** Namecheap's own forwarding (Domain → Redirect Email) is **not used**: it only works when Mail Settings is "Email Forwarding", and R1 needs **Custom MX** for the `send` and `reply` rows, so Namecheap shows "Your domain is using other email service" and blocks it.
@@ -147,7 +171,9 @@ About **1 h 30 min** of your time for items 1–9.
 | `ops/scripts/email-test.js` default recipient | same | my one-off key test | same |
 | `ops/changes/03b, 06, 08` (old patches) | same | demo-client invoice / call / report emails in the [Stock] workflows | same |
 
-Already correct: `reply_to` = keystoneconsultancy.co@gmail.com (only on emails to you), `error_alert_to` and `client_contact_email` = bilal.khan@ (forwards to keystoneconsultancy.co@gmail.com). Say **"switch alerts to Keystone gmail"** and I change all of the above to keystoneconsultancy.co@gmail.com.
+Already correct: `reply_to` = keystoneconsultancy.co@gmail.com (only on emails to you), `error_alert_to` and `client_contact_email` = bilal.khan@ (forwards to keystoneconsultancy.co@gmail.com). ✅ **Switched 16 Dec:** `alert_email`, `OPS_EMAIL`, `TEST_INBOX`, the email-test default and the patch files now use keystoneconsultancy.co@gmail.com.
+- The old address remains only as `RESEND_OWNER`, the alerts fallback for when the domain isn't verified, because Resend's test sender can't reach anyone else.
+- The [Stock] workflows already in n8n still send their *demo-client* emails to the old address until patches 03b/06/08 are re-applied. That's harmless: it's demo mail only.
 
 ### — Resend —
 
@@ -305,7 +331,9 @@ No real money moves in test mode.
 ```bash
 NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js alerts
 ```
-Switches on **KS Ops - Notify** and **Keystone – Error Alerts**. Pass: both say `ON` and `active`.
+Switches on **KS Ops - Notify**, **Keystone – Error Alerts** and **KS Switch-On**, then runs the Switch-On check once. That check marks the email domain (already verified in Resend) as `Verified` in Keystone Settings, so from here on every alert and notice goes from the Keystone domain to keystoneconsultancy.co@gmail.com.
+- **Pass:** all three say `ON` and `active`, the check says `OK`, and `domain_status = Verified`.
+- **If `domain_status` isn't Verified:** stop. Before then, Resend's test sender only reaches the old Resend account inbox.
 
 ## Step 2: core services
 ```bash
@@ -324,12 +352,11 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
 ```bash
 NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js ops
 ```
-- **Switches on:** Ops Manager, AI Budget, Switch-On, Website Calculator, Nurture Tracking, Jarvis Feed, Agent Switch and **KS Audit Flow** (new; it was never on before the pause).
+- **Switches on:** Ops Manager, AI Budget, Website Calculator, Nurture Tracking, Jarvis Feed and Agent Switch. (Switch-On is already on, from Step 1. **KS Audit Flow stays off.**)
 - **Tests (each should say OK):**
   - Jarvis feed should return `ok:true`;
   - the email open pixel should return 200;
-  - the website calculator bot test should return 200, and it stores and sends nothing;
-  - the Switch-On check should return 2xx. It also re-checks the email domain `keystoneconsultancyuk.co.uk` with Resend.
+  - the website calculator bot test should return 200, and it stores and sends nothing.
 
 ## Step 4: agents
 ```bash
@@ -343,7 +370,7 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
 1. **Website** (`keystone-website-v3`, branch `main`):
    - In `script.js`, set `var CALC_PAUSED = false;`.
    - In `index.html` and `services.html`, un-comment the two `<!-- PAUSED until GREEN LIGHT: ... -->` demo links.
-   - In `book-audit.js`, set `BOOK_PAUSED = false` (only once S1 has passed and S3 is done).
+   - **Leave `BOOK_PAUSED = true`** in `book-audit.js` (audit booking held back; see Step 0c).
    - Once R2 forwarding is proven, merge branch `green-light-contact` (replaces the gmail with bilal.khan@ on every page).
    - Commit and push. GitHub Pages republishes in about a minute.
    - Then open the live site, click "Get your estimate", and check the form appears (not "coming soon").
@@ -365,7 +392,7 @@ NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js 
 ```bash
 NODE_USE_ENV_PROXY=1 KS_GREEN_LIGHT=1 node --no-warnings scripts/green-light.js check
 ```
-- **Pass:** `Active now: 26. Active before the pause: 26. Missing: none`. The script then sets `system_status` = `LIVE` by itself.
+- **Pass:** `Missing: none` and `Held back on purpose: KS Audit Flow (off)`. The script then sets `system_status` = `LIVE` by itself.
 - **Report to Bilal:** a short list of what's back on, each test result, and the n8n executions used by the tests.
 
 ## If you need to pause again

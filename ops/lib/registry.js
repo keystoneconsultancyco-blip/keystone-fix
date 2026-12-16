@@ -4,7 +4,7 @@
 // Rule: every workflow calls gate() first and exits cleanly if it isn't ok.
 
 // Resend's test sender only delivers to the Resend account owner, so demo mail goes here.
-const TEST_INBOX = 'khan.bilalbk408@gmail.com';
+const TEST_INBOX = 'keystoneconsultancy.co@gmail.com';
 
 const SERVICE_TOGGLES = {
   invoicing: 'Invoicing on',

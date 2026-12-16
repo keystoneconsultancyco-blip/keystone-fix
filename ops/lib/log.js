@@ -1,7 +1,8 @@
 'use strict';
 // One shape for every Agent Log row. Every agent or workflow decision goes through this.
 
-const OPS_EMAIL = 'khan.bilalbk408@gmail.com'; // Bilal (Resend account owner, so test-sender mail is delivered)
+const OPS_EMAIL = 'keystoneconsultancy.co@gmail.com'; // Bilal's Keystone inbox (alerts, approvals, notices; 16 Dec)
+const RESEND_OWNER = 'khan.bilalbk408@gmail.com'; // Resend account owner: the only inbox Resend's test sender reaches, used only while the domain is unverified
 
 // Conservative admin-time estimates (minutes a person would have spent). Used for value reports.
 const MINUTES_SAVED = {
@@ -51,4 +52,4 @@ function formulaString(s) {
   return "'" + String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
 }
 
-module.exports = { OPS_EMAIL, MINUTES_SAVED, logRecord, escapeHtml, formulaString };
+module.exports = { OPS_EMAIL, RESEND_OWNER, MINUTES_SAVED, logRecord, escapeHtml, formulaString };

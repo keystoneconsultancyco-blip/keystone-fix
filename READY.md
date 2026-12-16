@@ -17,6 +17,12 @@ Everything you need to do is in **GREEN_LIGHT.md → Launch inputs**, in the qui
 | 8 | This report and GREEN_LIGHT.md reorder | **Done** | All workflows confirmed off. 153 tests pass. | 0 |
 | | **Total** | | | **8** |
 
+## Update 16 Dec: launch 17 Dec without the £100 audit booking
+- KS Audit Flow stays off and the booking page stays paused; audits are booked by email to bilal.khan@ for now. S1–S3 later.
+- Before GREEN LIGHT: **R3** ("key in n8n"), **C1** ("CH key added"), **C2** ("address in").
+- Done since 7 Dec: R2 forwarding confirmed (4/4); alerts and notices now go to keystoneconsultancy.co@gmail.com; GREEN LIGHT turns Switch-On on first, so emails come from the verified domain from the start.
+- n8n: about 8 executions used in December, so about 2,492 of 2,500 left (the history has been cleared, so check n8n → Settings → Usage for the exact figure).
+
 ## What's live-ready once you say GREEN LIGHT
 - Error alerts (email; texts once Twilio exists).
 - Quote tool email gate on the website.

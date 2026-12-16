@@ -21,7 +21,7 @@ if (resp.statusCode && resp.statusCode >= 300) throw new Error('Monthly Reportin
 const list = (s) => String(s || '').split(/[,;\\n]/).map((x) => x.trim()).filter(Boolean);
 return recs.map((r) => { const f = r.fields; return { json: {
   clientId: f['Client ID'], clientName: f['Client name'],
-  contactEmail: f['Is demo/test'] ? 'khan.bilalbk408@gmail.com' : (list(f['Report recipients'])[0] || f['Contact email'] || ''),
+  contactEmail: f['Is demo/test'] ? 'keystoneconsultancy.co@gmail.com' : (list(f['Report recipients'])[0] || f['Contact email'] || ''),
   usesPhoneBooking: !!f['Phone on'], usesInvoiceAutomation: !!f['Invoicing on'], usesCollections: false, usesQuoting: !!f['Quotes on'],
   jobsSheetId: f['Jobs sheet ID'] || '', jobsSheetTabName: f['Jobs sheet tab'] || 'Jobs',
   reportingSheetId: f['Call log sheet ID'] || '', callLogTabName: 'CallLog',
