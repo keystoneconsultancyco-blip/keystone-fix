@@ -13,7 +13,7 @@ All commands run from `keystone-fix/ops`.
 
 | # | Item | Then say | Why it blocks launch |
 |---|---|---|---|
-| 1 | **R3** new Resend key in n8n "Header Auth account 2". **16 Dec test FAILED** (1 execution): Resend accepted the new key but says the domain isn't verified, so the key belongs to a **different Resend account/team** from the one holding the verified domains. Make the key in the account whose resend.com/domains shows both domains **Verified**. Keep the old key until this passes. | **"key in n8n"** | every Keystone email goes through Resend; the old key was exposed |
+| 1 | ✅ **R3 done 16 Dec**: new key 'Keystone n8n (Dec 2026)' (account khan.bilalbk408, Full access) is in n8n "Header Auth account 2"; email test **PASS**; my own checks moved to the same key. Delete the old keys `keystone n8n` (8 Nov, exposed) and `claude code` (9 Nov, my old check key), plus the wrong-account key in the other Resend account. | **"key in n8n"** ✓ | every Keystone email goes through Resend |
 | 2 | **C1** Companies House key → n8n "Keystone Companies House" | **"CH key added"** | cold outreach only emails companies it has checked; without it, nothing is marked "Cold email OK" |
 | 3 | **C2** `business_address` in Keystone Settings | **"address in"** | no cold email sends while it's empty (legal requirement) |
 
