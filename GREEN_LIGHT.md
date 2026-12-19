@@ -23,6 +23,8 @@ All commands run from `keystone-fix/ops`.
   - **L1** (solicitor): before your first Won.
   - **N1** (n8n Pro): the day the first client signs.
   - **P1** (Twilio): waits for your UTR.
+  - **V1** (virtual business address): send it with **"virtual address in"**. I'll then fill the "[to be added]" placeholder on the website's legal.html and update the cold-email and nurture footers (they still show the trading name + 52 Pearl Gardens until then; the website no longer shows either since 19 Dec).
+  - **W1** (old site copy): the keystone-fix repo's GitHub Pages still serves an old Keystone homepage (EST. 2024, "Not sole traders" wording). It publishes the whole repo from `main`, so either switch Pages off for keystone-fix (Settings → Pages) or don't merge launch-readiness into `main` until it is. The real site is keystone-website-v3.
 - **n8n executions:** about 8 used in December (all test runs on 5 Dec), so about 2,492 of 2,500 are left. n8n has cleared its execution history, so check the exact number at n8n → Settings → Usage. The GREEN LIGHT procedure uses about 10.
 
 ## What was paused (for reference)
